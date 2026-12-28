@@ -33,6 +33,32 @@ export function getElapsedSeconds(startedAtMs: number, nowMs: number, baseSecond
 
 export type AnalyticsTask = { date?: string; time: string; done: boolean }
 
+export function getTaskCompletionStreak(completedDates: string[], todayKey: string): { current: number; longest: number; completedToday: boolean } {
+  const dates = [...new Set(completedDates)].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort()
+  const has = new Set(dates)
+  let longest = 0
+  let run = 0
+  let previous: Date | null = null
+  for (const key of dates) {
+    const current = new Date(`${key}T12:00:00`)
+    const gap = previous ? Math.round((current.getTime() - previous.getTime()) / 86_400_000) : 0
+    run = gap === 1 ? run + 1 : 1
+    longest = Math.max(longest, run)
+    previous = current
+  }
+  const completedToday = has.has(todayKey)
+  const anchor = new Date(`${todayKey}T12:00:00`)
+  if (!completedToday) anchor.setDate(anchor.getDate() - 1)
+  let current = 0
+  for (;;) {
+    const key = `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, '0')}-${String(anchor.getDate()).padStart(2, '0')}`
+    if (!has.has(key)) break
+    current += 1
+    anchor.setDate(anchor.getDate() - 1)
+  }
+  return { current, longest, completedToday }
+}
+
 export function isTaskCountableForAnalytics(task: AnalyticsTask, periodKeys: string[], todayKey: string, now: Date): boolean {
   const taskDate = task.date ?? todayKey
   if (!periodKeys.includes(taskDate)) return false

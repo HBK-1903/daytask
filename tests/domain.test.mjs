@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, isHabitScheduledOnWeekday, getReminderSyncFailure, getSnoozeDate, isTaskCountableForAnalytics } from '../.test-dist/domain.js'
+import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, isHabitScheduledOnWeekday, getReminderSyncFailure, getSnoozeDate, getTaskCompletionStreak, isTaskCountableForAnalytics } from '../.test-dist/domain.js'
 import { parseQuickTaskInput } from '../.test-dist/quickAdd.js'
 import { getSessionExpiryMs, isSessionExpiredLocally } from '../.test-dist/session.js'
 import { getNextOccurrenceDate, shiftDateByDays } from '../.test-dist/repeat.js'
@@ -90,6 +90,13 @@ test('reminder sync reports rejected and non-2xx requests but accepts a full suc
   assert.equal(getReminderSyncFailure([{ status: 'fulfilled', value: { ok: true, status: 200 } }]), null)
   assert.equal(getReminderSyncFailure([{ status: 'fulfilled', value: { ok: false, status: 503 } }]), 'Worker isteği başarısız (HTTP 503).')
   assert.equal(getReminderSyncFailure([{ status: 'rejected', reason: new Error('offline') }]), 'Bağlantı kurulamadı.')
+})
+
+test('task completion streak requires completed task dates, pauses through today, and records longest run', () => {
+  assert.deepEqual(getTaskCompletionStreak(['2026-10-26', '2026-10-27', '2026-10-28'], '2026-10-28'), { current: 3, longest: 3, completedToday: true })
+  assert.deepEqual(getTaskCompletionStreak(['2026-10-26', '2026-10-27'], '2026-10-28'), { current: 2, longest: 2, completedToday: false })
+  assert.deepEqual(getTaskCompletionStreak(['2026-10-20', '2026-10-21', '2026-10-24'], '2026-10-25'), { current: 1, longest: 2, completedToday: false })
+  assert.deepEqual(getTaskCompletionStreak([], '2026-10-28'), { current: 0, longest: 0, completedToday: false })
 })
 
 test('analytics completion excludes future tasks but includes completed early tasks', () => {
