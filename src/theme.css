@@ -53,6 +53,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:650px){
   .habit-check,.habit-check.large{width:44px;height:44px;min-width:44px;min-height:44px;flex:none;border-radius:13px}
   .quick-capture-modal .quick-capture-input{min-height:48px;font-size:16px}
-  .quick-capture-actions button,.overdue-task-actions button{min-height:44px}
+  .quick-capture-actions button,.overdue-task-actions button{min-height:44px}.notification-consent-context{padding:10px 12px;border-left:3px solid #71947b;border-radius:8px;background:#f0f5ed;line-height:1.55}
   .mobile-tab{min-height:48px}
 }
