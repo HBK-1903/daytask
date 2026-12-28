@@ -1,77 +1,152 @@
 # Violet Focus
 
-Kişisel kullanım için, çevrimdışı çalışabilen bir planlama PWA'sı. Uygulama Vite/React ile derlenir; statik çıktı `dist/` klasörüne alınır.
+> **Günün ritmini kendin kur.** Aklındakileri yakala, gerçekten yapacağın işleri planla ve ilerlemeni kendini yargılamadan gör.
 
-## Geliştirme
+Violet Focus; görevlerini, alışkanlıklarını ve öğrenme hedeflerini tek bir sakin çalışma alanında toplar. Önce hızlıca not alabilir, sonra ne zaman yapacağına karar verebilirsin. **Planın senin kontrolünde:** uygulama yarım kalan işlerini kendiliğinden başka güne taşımaz.
+
+🌿 **[Violet Focus'u şimdi aç →](https://hbktask.pages.dev/)**
+
+[Nasıl kullanılır?](#nasıl-kullanılır) · [Özellikler](#günlük-hayatında-neler-var) · [Gizlilik](#verilerin-senin-kontrolünde) · [Geliştiriciler](#geliştiriciler-için)
+
+---
+
+## Günlük hayatında neler var?
+
+### Aklındakini yakala, sonra planla
+
+**Hızlı ekle** ile görevi tek satırda yaz. “Yarın 14:30 İngilizce tekrar” gibi Türkçe ifadelerden tarih ve saati çıkarır, kaydetmeden önce önizleme gösterir. Tarih ve saat belirtmezsen görev bir saate uydurulmaz; **Gelen Kutusu**'nda plansız bekler. `N` hızlı eklemeyi, `/` görev aramasını açar.
+
+### Gününe gerçekten uyan bir plan
+
+Takvim görünümünde hafta ve ay arasında geçiş yap; görevlerini gün ve saate göre yerleştir. Süre, öncelik ve efor bilgileriyle planını netleştir. Bir görevi başka güne almak istediğinde önce neyin değişeceğini görür, son kararı sen verirsin.
+
+### Son tarih başka, çalışma zamanı başka
+
+Görevin üzerinde çalışacağın gün ve saat ile teslim/bitirme tarihini ayrı tut. İsteğe bağlı son tarihi görevine ekle; planını değiştirmeden yaklaşan teslimatı takip et.
+
+### Büyük işi küçük adımlara böl
+
+Görevlerine proje adı ve kontrol listesi ekle. Günlük, haftalık veya aylık tekrar seç. Sonraki tekrar yalnızca görevi sen tamamladığında oluşur; kaçırılan tekrarlar geriye dönük görev yığınına dönüşmez.
+
+### Odağını ve rutinlerini takip et
+
+Odak zamanlayıcısı, alışkanlık takibi ve öğrenme hedefleri birbirinden ayrı ilerleme alanlarıdır. Analiz ekranı kaydedilmiş etkinlikleri gösterir; planlanan görev süresini gerçekleşmiş çalışma gibi sunmaz.
+
+### Günü sakince kapat
+
+Gün değerlendirmesinde tamamlananları, kalan işleri ve kaydedilmiş odak süresini gör. Açık görevleri düzenleyebilir, tamamlayabilir veya taşımayı seçebilirsin. **Hiçbir görev iznin olmadan taşınmaz.**
+
+### İstersen hatırlat
+
+Web Push hatırlatmaları varsayılan olarak kapalıdır; Ayarlar'dan açıkça etkinleştirirsin. Desteklenen cihazlarda bildirimi tamamlayabilir veya erteleyebilirsin. Tarayıcı ve işletim sistemi bildirimleri geciktirebilir ya da engelleyebilir; hatırlatmalar kesin teslimat garantisi vermez.
+
+## Hemen başla
+
+Uygulama: **[hbktask.pages.dev](https://hbktask.pages.dev/)**
+
+### Nasıl kullanılır?
+
+1. Bağlantıyı aç. İlk kullanımda kişisel hesabını oluştur; uygulama e-posta adresini yalnızca giriş kimliği olarak kullanır, doğrulama e-postası göndermez. İlk kayıt için uygulamanın yöneticisinin sağladığı kurulum anahtarı gerekir. Sonraki ziyaretlerde hesabınla giriş yap.
+2. **Hızlı ekle**'ye dokunup aklındaki işi yaz. “Yarın 14:30 İngilizce tekrar” gibi yazarsan tarih ve saat önizlemesini görürsün. Hiç tarih/saat yazmazsan görev **Gelen Kutusu**'na plansız eklenir.
+3. Gelen Kutusu'nda görevin yanındaki **Planla** ile çalışma gününü, saatini ve süresini seç. İstersen proje, alt adımlar, tekrar ve ayrı bir son tarih ekle.
+4. **Şimdi** ekranında bugünkü sıranı takip et; görevi tamamla veya odak zamanlayıcısını başlat. **Takvim**'de haftalık/aylık plana bak. Rutinler, Öğrenme ve Analiz kendi bölümlerinde.
+5. Plan değişirse görevi kendin düzenle ya da taşı. Uygulama yarım kalan işleri otomatik olarak başka güne almaz. **Ayarlar**'dan istersen bildirimleri açabilir veya şifreli yedeklemeyi ayrıca başlatabilirsin.
+
+> İlk hesap kurulumu, uygulamanın bağlı olduğu Worker yöneticisinin kurulum anahtarını gerektirir. Kayıt ekranına erişemiyorsan veya ilk hesap henüz yapılandırılmadıysa, site yöneticisinin Worker kurulumunu tamamlaması gerekir.
+
+### iPhone'a ekle
+
+1. Siteyi **Safari**'de aç.
+2. Paylaş düğmesine dokun ve **Ana Ekrana Ekle**'yi seç.
+3. Violet Focus'u Ana Ekran simgesinden aç. Bildirim kullanacaksan izni uygulama içinden ayrıca etkinleştir.
+
+Manifestte desteklenen platformlar için **Görev ekle**, **Takvim** ve **Odak başlat** kısayolları bulunur. iOS Kestirmeler'de **URL'yi aç** eylemi için `?action=add-task`, `?action=calendar` veya `?action=start-focus` eklenebilir. Uygulama içindeki **Ayarlar → Kestirmeler** bağlantıları tam adresi kopyalar. Web PWA'ları yerel iOS ana ekran widget'ı sağlayamaz.
+
+## Verilerin senin kontrolünde
+
+- **Önce bu cihaz:** görevlerin, alışkanlıkların, öğrenme kayıtların ve odak verilerin yerel olarak saklanır.
+- **Hesap oturumu eşitleme izni değildir:** hesabınla giriş yapmak, görevlerini buluta göndermez.
+- **Bulut eşitleme isteğe bağlıdır:** ayrı bir eşitleme parolasıyla şifrelenmiş yedek gönderme veya geri yükleme işlemini sen başlatırsın. Arka plan eşitlemesi ve cihazlar arası otomatik birleştirme yoktur; yeni gönderim önceki bulut yedeğinin yerini alır.
+- **Kurtarma kodunu güvenle sakla:** hesap kurtarma kodu oluşturulurken bir kez gösterilir. Parola sıfırlanınca kod yenilenir.
+- **Çıkış yerel planlarını silmez.** Oturum süresi dolarsa yeniden giriş istenir; bu, yerel görevlerin silindiği anlamına gelmez.
+
+Şifreli yedek tarayıcıda PBKDF2-SHA-256 ve AES-GCM ile hazırlanır. Eşitleme parolası sunucuya gönderilmez. Hatırlatmaları etkinleştirmek ise görev bildirimlerini gönderebilmek için ilgili görev verilerinin Worker'a aktarılmasını gerektirir; kilit ekranı gizlilik seçeneği başlıkları genel metinle değiştirir. Push, eşitleme ve hesap özelliklerinin çalışması için sunucu tarafı ayrıca yapılandırılmış olmalıdır.
+
+## Tema
+
+**Warm Sage:** sıcak kâğıt tonları, sakin adaçayı/orman yeşili odak alanları ve ölçülü doğal vurgular. Amaç, yapılacakları daha görünür kılarken ekranı daha dingin tutmak. Tema, Violet Focus adını ve mevcut ürün akışını korur.
+
+---
+
+# Geliştiriciler için
+
+## Teknoloji ve klasörler
+
+- **İstemci:** React 18, TypeScript, Vite, PWA/service worker
+- **API:** Cloudflare Workers, TypeScript
+- **Veritabanı:** Cloudflare D1 ve SQL migration'ları
+- **Testler:** Node test runner, TypeScript build, Wrangler Worker dry-run
+
+```text
+src/                 React uygulaması, alan mantığı ve temalar
+src/theme.css        Warm Sage tema katmanı
+worker/src/          Worker API ve zamanlanmış bildirim işleri
+worker/migrations/   D1 şema migration'ları
+tests/               İstemci/alan testleri
+worker/tests/        Worker alan testleri
+.agents/skills/      Daytask kalite, frontend ve regresyon skill'leri
+.github/workflows/   Otomatik kalite iş akışı
+```
+
+## Yerel geliştirme
+
+Node.js 22 kullanılması önerilir.
 
 ```bash
-npm install
+npm ci
+npm --prefix worker ci
 npm run dev
 ```
 
-Üretim derlemesi ve domain testleri:
+Worker'ı yerel olarak çalıştırmak için `worker/` içinde Wrangler'ın desteklediği yerel gizli değer dosyasını oluştur; gerçek sırları depoya ekleme. Gereken değişkenler, yerel D1 ve push yapılandırması için `worker/README.md`'ye bak.
+
+## Kalite kapısı
+
+Tek komutla skill biçimini ve ürün/theme guardrail'lerini, ardından build, istemci testleri, Worker typecheck/test ve Worker deploy dry-run'ını doğrula:
+
+```bash
+npm run agent:quality
+```
+
+Ayrıca parçaları tek tek çalıştırabilirsin:
 
 ```bash
 npm run build
 npm test
-npm --prefix worker run test
 npm --prefix worker run typecheck
+npm --prefix worker run test
+(cd worker && npx wrangler deploy --dry-run)
+git diff --check
 ```
 
-## PWA'yı iPhone'a ekleme
+GitHub Actions, pull request'lerde ve yapılandırılmış branch push'larında kalite iş akışını çalıştırır. Bu kontroller gerçek tarayıcıda görsel/erişilebilirlik incelemesi veya ayrı bir üretken yapay zekâ ajanı çalıştırmaz.
 
-1. Siteyi Safari'de aç.
-2. Paylaş düğmesi → **Ana Ekrana Ekle**.
-3. Violet Focus'u ana ekrandan aç.
+## Worker ve Cloudflare dağıtımı
 
-Web uygulaması manifestinde desteklenen platformlar için **Görev ekle**, **Takvim** ve **Odak başlat** kısayolları bulunur. iOS'taki Kestirmeler uygulamasında **URL'yi aç** eylemine aşağıdaki bağlantıları ekleyebilirsin:
+Bu depo hem Pages frontend'ini hem Worker API'sini içerir. **Workers Builds** ayarlarında Worker projesinin root directory'si `/worker` olmalıdır; aksi halde Wrangler depo kökündeki Vite uygulamasını algılayıp yanlış projeyi derlemeye çalışabilir. Worker için build command boş, deploy command `npx wrangler deploy` olmalıdır. Bu ayarlar Cloudflare Dashboard'da yapılır; depodaki workflow onları değiştirmez.
 
-- `https://<uygulama-adresi>/?action=add-task`
-- `https://<uygulama-adresi>/?action=calendar`
-- `https://<uygulama-adresi>/?action=start-focus`
+Worker kurulumu, hesap/API sırları, VAPID yapılandırması, Cron ve D1 migration süreci için [`worker/README.md`](worker/README.md)'yi oku. **Canlı D1 migration'ı, secret değişikliği veya Worker deployment'ı yapmadan önce hedefi ve etkisini incele, açık onay al.** Uygulama kodunu derlemek veya test etmek tek başına canlı servise deploy etmez.
 
-Uygulamanın **Ayarlar → Kestirmeler** bölümündeki düğmeler tam adresi panoya kopyalar. iOS PWA'ları web uygulamasından yerel ana ekran widget'ı sağlayamaz; widget için yerel iOS uygulaması gerekir.
+## Katkı ve ürün ilkeleri
 
-## Açılış ve hesap oturumu
+Geliştirmeden önce [`AGENTS.md`](AGENTS.md), [`DESIGN.md`](DESIGN.md) ve ilgili skill'i oku. Değişikliği küçük tut, davranış için regresyon testi ekle ve kullanıcıya görünen metinleri Türkçe yaz.
 
-İlk açılışta kayıt/giriş ekranı gösterilir; hesap oturumu olmadan ana çalışma alanı açılmaz. Giriş bilgileri cihazda tekrar sorulmaz. Oturum 25. günde yenilenmeye hazırlanır ve 35 günlük süresi içinde uygulama kullanılırken yeni token alınır; 35 gün boyunca bağlantı kurulamazsa yeniden giriş gerekir. Bu cihazdaki yerel planlar, oturum kapatılırken silinmez. Ağ yoksa geçerli yerel oturumla çevrimdışı kullanım sürer; Worker'a bağlı işlemler bağlantı gerektirir.
+- Yerel veriyi koru; çıkış/oturum hatasında silme.
+- Tarihsiz görevi uydurma bir saate yerleştirme.
+- Planlanan çalışma zamanı ile son tarihi ayrı tut.
+- Görevleri veya planı kullanıcı onayı olmadan taşıma; eşitlemeyi kendiliğinden başlatma.
+- Doğrulanmayan browser görsel kontrolünü yapılmış gibi bildirme.
 
-## Şifreli, isteğe bağlı eşitleme
+## Platform notu
 
-**Ayarlar → Şifreli bulut eşitleme** bölümünde tek kişisel hesap oluşturulup e-posta ve hesap parolasıyla giriş yapılabilir. E-posta yalnızca giriş adıdır; doğrulama e-postası gönderilmez. İlk hesap için Worker'daki `APP_PASSWORD` kurulum anahtarı gerekir. Hesap kurtarma kodu bir kez gösterilir; parola sıfırlanınca yenilenir. Kodu çevrimdışı, güvenli bir yerde sakla; kodu kaybedersen hesap parolasını sıfırlamak mümkün olmaz. Planları buluta gönderme ve başka cihazdan geri yükleme ayrı düğmelerle ve onayla yapılır; otomatik/arka plan eşitlemesi yoktur. Yedek tarayıcıda PBKDF2-SHA-256 (310.000 tur) ve AES-GCM-256 ile şifrelenir. Eşitleme parolası sunucuya gönderilmez veya uygulamada saklanmaz. Worker yalnızca şifreli metni ve IV/salt bilgisini tutar. Her yeni gönderme mevcut bulut kopyasının yerini alır; iki cihazın değişikliklerini birleştirmez.
-
-Worker API, D1 ve gerekli gizli değerler yapılandırılıp dağıtılmadıkça eşitleme etkinleştirilemez. Kurulum adımları `worker/README.md` içindedir. Kod değişikliği tek başına canlı servisi dağıtmaz veya herhangi bir veriyi buluta göndermez.
-
-## Gün planı görünümü
-
-Ana ekrandaki zaman akışı artık tüm bugünkü görevleri genişletebilir ve **Tümü / Açık / Tamamlanan** görünümleri arasında geçiş yapar. Her satırdan görevi tamamlayabilir, yeniden açabilir veya düzenleyebilirsin. İlk tamamlanmamış görevin saati geçtiyse bu plan otomatik değiştirilmez; görev günlük gözden geçirmede kalır. 6,1 inç telefon ekranında metin ve dokunma hedefleri daha rahat okunacak/erişilecek ölçülere çıkarılır; küçük ekranlar için daraltılmış düzen de korunur.
-
-## Görevler, projeler ve gün değerlendirmesi
-
-Göreve isteğe bağlı bir proje adı, en çok 40 kontrol adımı ve günlük/haftalık/aylık tekrar kuralı eklenebilir. Proje adları yeni görevlerde tamamlanırken önerilir; görevler aramada proje adına göre bulunur. Tekrarlı görev için sonraki kopya yalnızca mevcut görev tamamlandığında oluşturulur. Tarihi geçmiş tekrarlar geriye dönük yığılmaz; sıradaki gelecek tarih hesaplanır. Kontrol adımları yeni kopyada yeniden işaretlenmemiş olur. Hiçbir açık görev otomatik olarak başka güne taşınmaz.
-
-**Günü gözden geçir** özeti tamamlananları, kalanları ve kaydedilmiş odak süresini gösterir. Açık görevi tamamlayabilir, düzenleyebilir veya yarına taşıma önerisi verebilirsin; taşıma mevcut onay ekranı olmadan gerçekleşmez.
-
-## Hızlı görev yakalama
-
-Ana ekrandaki **Hızlı ekle** alanı ve `N` kısayolu, akıldaki işi ayrıntılı planlama adımına girmeden yakalar. Türkçe “bugün”, “yarın”, “öbür gün”, hafta günü ve `14:30` / “saat 14” biçimlerini yorumlar. Görev kaydedilmeden önce başlık, tarih ve saat önizlemesi gösterilir; ifade anlaşılmadığında varsayılan bugün 18:00 kullanılır. `/` kısayolu görev aramasını açar. Tarih yorumu kullanıcı onayı olmadan görev oluşturmaz ve diğer görevleri taşımaz.
-
-## Hatırlatmalar
-
-Hatırlatmalar kullanıcı açıkça etkinleştirirse Web Push kullanır. Worker Cron görevi zamanında başlar ve görev tamamlanana, ertelenene ya da arşivlenene kadar beş dakikalık aralıklarla yeniden dener. Desteklenen bildirimlerde “Tamamlandı”, “10 dk ertele” ve “Kapat” aksiyonları tek kullanımlık imzalı görev yetkisiyle işlenir; bildirime dokunmak görevi uygulamada açar. Sessiz saatler `Europe/Istanbul` saat diliminde uygulanır; kilit ekranı gizliliği ve metin seçimi Ayarlar'dan yönetilir. Ayarlar'daki test düğmesi gerçek bir push gönderim denemesi yapar. Push teslimatı tarayıcı/işletim sistemi tarafından geciktirilebilir veya engellenebilir; kesin teslimat garantisi yoktur. Push kurulumu için Worker/VAPID sırlarının yapılandırılması ve `worker/README.md` içindeki D1 migration'larının onaylı uygulanması gerekir.
-
-## Yerel veri
-
-Görevler, alışkanlıklar, öğrenme kayıtları, özel kategoriler ve odak verileri varsayılan olarak bu cihazda saklanır. Analiz verileri ölçülmüş oturumlardan hesaplanır; görev süresi gerçekleşen süre gibi gösterilmez.
-
-## Agent skill'leri ve otomatik kalite kapısı
-
-`AGENTS.md` proje kurallarını; `.agents/skills/` ise genel kalite, frontend incelemesi ve regresyon testi iş akışlarını tanımlar. `npm run agent:quality` skill metaverisini ve kritik ürün/tema kurallarını denetler; build, uygulama testleri, Worker typecheck ve Worker testlerini çalıştırır. GitHub Actions bu kapıyı her pull request ve ilgili branch push'unda çalıştırır. Bu otomasyon statik kontroller ve testlerdir; ayrı bir üretken yapay zekâ ajanı başlatmaz ve görsel tarayıcı incelemesinin yerini tutmaz.
-
-Aktif tema `src/theme.css` içinde tanımlı **Warm Sage**: sıcak kâğıt zemin, orman-sage odak/eylem rengi ve kontrollü doğal vurgu. `DESIGN.md` tema kaynağı olarak güncellendi.
-
-## Gelen Kutusu, son tarihler ve zaman kaydı
-
-Hızlı eklemede tarih veya saat belirtmezsen görev varsayılan olarak bugüne saat 18:00'e planlanmaz; tarih ve saat atanmadan Gelen Kutusu'na kaydedilir. Gelen Kutusu'ndan görevi açıp planlamak, tamamlamak veya olduğu gibi bırakmak senin kontrolündedir. Yedekleme biçimi görevlerin `inbox` durumunu korur.
-
-Görev odak süresi, mevcut odak oturumlarında görev adıyla izlenir ve öğrenme kartlarında görev bazında gösterilir. Takvimdeki görev saati çalışma planıdır; zorunlu teslim tarihi olarak yorumlanmaz. İsteğe bağlı **son tarih**, planlanan çalışma gününden ayrı tutulur ve görev kartlarında görünür. Tekrarlanan görevlerde son tarih ile çalışma günü arasındaki gün farkı yeni tekrara taşınır.
+Hatırlatmalar ve ağ tabanlı özellikler tarayıcı/işletim sistemi desteğine, kullanıcı izinlerine ve Worker dağıtım yapılandırmasına bağlıdır. Push bildirimleri kesin teslimat garantisi vermez.
