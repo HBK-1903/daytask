@@ -35,4 +35,6 @@ body{color:#263a33;background:radial-gradient(ellipse at 12% 4%,#fff 0,rgba(255,
 .task-modal{border-color:#e5e6dd;background:#fffefa}.task-modal input,.task-modal select,.task-modal textarea{border-color:#e2e5dc;background:#fffefa;color:#31483c}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#6f9d82}
 .toast{background:#294c41}
+.mobile-tab-bar{border-color:#e5e4da;background:rgba(255,255,250,.94);box-shadow:0 -7px 24px rgba(38,58,51,.08)}
+.mobile-tab{color:#65766d}.mobile-tab.active{color:#285c50;background:linear-gradient(180deg,#e7efe6,#f5f6ef)}.mobile-tab.active svg{filter:drop-shadow(0 2px 4px rgba(57,116,102,.16))}
 @media(max-width:650px){body{background:radial-gradient(ellipse at 10% 4%,#fff 0,rgba(255,255,255,.48) 25%,transparent 55%),#f5f3ec}}

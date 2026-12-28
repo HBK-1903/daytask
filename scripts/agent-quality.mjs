@@ -12,17 +12,19 @@ for (const path of skillFiles) {
   console.log(`Skill metadata valid: ${path}`)
 }
 
-const [guide, appSource, theme, polish] = await Promise.all([
+const [guide, appSource, theme, polish, mobileCss] = await Promise.all([
   readFile('AGENTS.md', 'utf8'),
   readFile('src/App.tsx', 'utf8'),
   readFile('src/theme.css', 'utf8'),
   readFile('src/finish-polish.css', 'utf8'),
+  readFile('src/mobile.css', 'utf8'),
 ])
 for (const invariant of ['never silently rearrange', 'user approval', 'personal data']) {
   if (!guide.toLocaleLowerCase().includes(invariant.toLocaleLowerCase())) throw new Error(`AGENTS.md is missing product invariant: ${invariant}`)
 }
 if (!appSource.includes('app-shell theme-sage')) throw new Error('The reviewed sage theme is not applied to the application shell.')
 if (!theme.includes('--purple:#397466') || !polish.includes('prefers-reduced-motion')) throw new Error('Theme is missing its sage token or reduced-motion support.')
+if (!mobileCss.includes('grid-template-columns:repeat(6,minmax(0,1fr))')) throw new Error('Mobile navigation must reserve a column for all six primary destinations.')
 console.log('Product guardrails and sage theme checks passed.')
 
 const commands = [
