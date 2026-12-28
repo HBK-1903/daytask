@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "test": "tsc -p tsconfig.test.json && node --test",
+    "agent:quality": "node scripts/agent-quality.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
@@ -18,8 +19,13 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "~5.6.2",
-    "vite": "^5.4.11",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^0.21.1"
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.1"
   }
 }

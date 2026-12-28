@@ -11,7 +11,7 @@ button{touch-action:manipulation;}
   .page-content{padding-bottom:calc(30px + env(safe-area-inset-bottom));}
   .mobile-tab-bar{
     position:fixed;z-index:20;left:0;right:0;bottom:0;
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
     padding:7px 7px calc(7px + env(safe-area-inset-bottom));
     border-top:1px solid rgba(224,215,239,.9);
     background:rgba(250,247,255,.91);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);

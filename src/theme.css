@@ -1,0 +1,73 @@
+/* Daytask's calm, warm-paper + sage theme. Keep status colors distinct from the primary brand. */
+.notification-diagnostics{display:grid;gap:4px;padding:12px;margin:10px 0 14px;border-radius:14px;background:var(--lavender);color:var(--muted);font-size:12px;line-height:1.5}
+.notification-diagnostics b{color:var(--ink);font-size:13px}
+.history-deleted-label{flex:none;color:var(--muted);font-size:11px;padding:6px 8px}
+.storage-warning{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff2df;color:#513817;border:1px solid #e6c78f;border-radius:12px;font-size:13px}
+.storage-warning button{min-height:44px;min-width:44px;padding:8px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit}
+@media(max-width:520px){.storage-warning{align-items:flex-start;flex-wrap:wrap}.storage-warning span{flex:1 1 100%}}
+:root{
+  color-scheme:light;
+  --ink:#263a33;--muted:#727f78;--purple:#397466;--purple-dark:#285c50;
+  --lavender:#e8f0e9;--line:#e5e7df;--mint:#dceee4;--peach:#f5e6d8;--blue:#e1edf0;
+}
+body{color:#263a33;background:radial-gradient(ellipse at 12% 4%,#fff 0,rgba(255,255,255,.62) 23%,transparent 50%),#f5f3ec}
+.app-shell{color:#263a33}
+.sidebar{background:rgba(255,255,250,.74);border-color:#e5e4da}
+.brand-mark{background:linear-gradient(145deg,#79aa91,#397466);box-shadow:0 7px 16px #39746630}
+.brand-lockup strong{color:#314b40}.brand-lockup strong span{color:#648b75}
+.profile-switch,.icon-button,.date-chip{border-color:#e3e5dc;background:rgba(255,255,250,.8);color:#66766d}
+.nav-item{color:#66766d}.nav-item:hover,.area-list button:hover{background:#eaf0e8;color:#315f51}
+.nav-item.active{color:#285c50;background:linear-gradient(95deg,#e4eee5,#f2f5ed);box-shadow:inset 3px 0 #548a72}
+.nav-dot{background:#548a72}
+.areas-label,.nav-label,.eyebrow,.section-kicker{color:#76887c}
+.eyebrow-line{background:#789a80}.eyebrow-spark{color:#bf8a64}
+.welcome-row h1,.welcome-row h1 em{color:#2a4137}.welcome-row h1 em{color:#4b806d}
+.add-task-button{background:linear-gradient(135deg,#4e8975,#326c5c);box-shadow:0 7px 16px #3974662b}
+.focus-panel{background:linear-gradient(123deg,#285b50 0%,#347665 53%,#4e8a73 100%);box-shadow:0 13px 30px #285b5029}
+.focus-panel:after{background:#d7ead326}.focus-panel-glow{background:#b4d9c324}
+.start-button{color:#285f52}.live-label{color:#e3f1e7}.pulse-dot{background:#e6c097;box-shadow:0 0 0 4px #e6c09726}
+.timeline-task{background:#edf3ea;border-color:#79a58a}.task-state{color:#477763}
+.progress-ring .ring-fill{stroke:#548a72}.stat-dot.dot-violet{background:#548a72}
+.habit-check.checked{background:#4e8975;border-color:#4e8975}
+.week-day.selected,.month-day.selected{background:#397466;border-color:#397466;box-shadow:0 7px 15px #39746632}
+.calendar-mode button.selected{color:#2d6959}.month-day-count{background:#4b806d}
+.category-choice.selected,.detail-choice.selected,.duration-choice-grid button.selected{border-color:#5f967f;background:#edf4ed;color:#285f52}
+.selected-category-note,.plan-preview{background:#f0f4ec;border-color:#e0e8dc}
+.course-purple{background:linear-gradient(145deg,#edf3eb,#fffefa);border-color:#e1e9df}
+.course-icon{background:#e4eee4;color:#477763}.course-tag{color:#65836f}
+.progress-card,.habit-card,.schedule-section,.day-agenda,.side-note,.glass-note,.stat-tile,.insight-tile,.chart-card,.category-card,.trend-card,.category-time-card,.habits-main-card,.consistency-card,.study-log{border-color:#e5e6dd;background:rgba(255,255,250,.86)}
+.secondary-page .calendar-toolbar,.calendar-mode{color:#617268}
+.selection-ready,.priority-chip.priority-high{color:#9c6045}
+.task-modal{border-color:#e5e6dd;background:#fffefa}.task-modal input,.task-modal select,.task-modal textarea{border-color:#e2e5dc;background:#fffefa;color:#31483c}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#6f9d82}
+.toast{background:#294c41}
+.mobile-tab-bar{border-color:#e5e4da;background:rgba(255,255,250,.94);box-shadow:0 -7px 24px rgba(38,58,51,.08)}
+.mobile-tab{color:#65766d}.mobile-tab.active{color:#285c50;background:linear-gradient(180deg,#e7efe6,#f5f6ef)}.mobile-tab.active svg{filter:drop-shadow(0 2px 4px rgba(57,116,102,.16))}
+/* Warm Sage + restrained Liquid Glass: translucent layers, soft highlights, readable surfaces. */
+:root{--sage-glass:rgba(250,252,247,.76);--sage-glass-strong:rgba(255,255,250,.9);--sage-glass-line:rgba(255,255,255,.78);--sage-glass-shadow:0 12px 34px rgba(45,70,58,.09)}
+.topbar{background:rgba(250,252,247,.78);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25)}
+.sidebar{background:rgba(250,252,247,.78);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2)}
+.progress-card,.habit-card,.schedule-section,.day-agenda,.side-note,.glass-note,.stat-tile,.insight-tile,.chart-card,.category-card,.trend-card,.category-time-card,.habits-main-card,.consistency-card,.study-log{background:var(--sage-glass-strong);box-shadow:0 5px 20px rgba(45,70,58,.045),inset 0 1px 0 #ffffffb8}
+.profile-switch,.icon-button,.date-chip{background:var(--sage-glass-strong);box-shadow:inset 0 1px 0 #fff}
+.mobile-tab-bar{background:rgba(247,250,243,.78);border-color:var(--sage-glass-line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 -10px 30px rgba(38,58,51,.11),inset 0 1px 0 #ffffffd9}
+.mobile-tab.active{background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(220,237,222,.82));border:1px solid rgba(255,255,255,.9);box-shadow:0 3px 12px rgba(45,83,67,.12),inset 0 1px 0 #fff}
+.task-modal{background:rgba(255,255,250,.96);box-shadow:0 20px 60px rgba(32,52,43,.2)}
+@media(max-width:650px){body{background:radial-gradient(ellipse at 10% 4%,#fff 0,rgba(255,255,255,.48) 25%,transparent 55%),#f5f3ec}.topbar{background:rgba(250,252,247,.76)}.mobile-tab-bar{left:8px;right:8px;bottom:calc(7px + env(safe-area-inset-bottom));border:1px solid var(--sage-glass-line);border-radius:20px;padding:6px 5px;box-shadow:0 9px 30px rgba(38,58,51,.14),inset 0 1px 0 #ffffffd9}.main-area{padding-bottom:calc(88px + env(safe-area-inset-bottom))}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topbar,.sidebar,.mobile-tab-bar{background:#f7f8f2}}
+@media(prefers-reduced-transparency:reduce){.topbar,.sidebar,.mobile-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#f7f8f2}.mobile-tab-bar{border-color:#dfe5da}}
+/* Thumb-friendly controls for a real-world phone, without enlarging the layout excessively. */
+.month-wrap-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;align-items:center;margin:0 0 16px;padding:20px;border:1px solid #e0e8dc;border-radius:16px;background:linear-gradient(135deg,rgba(255,255,250,.96),rgba(232,241,230,.9));box-shadow:0 8px 24px rgba(45,70,58,.07)}
+.month-wrap-card h3{margin:5px 0;color:#2c4b3c;font:800 21px 'Manrope',sans-serif}.month-wrap-card p{margin:0;color:#728077;font-size:11px}.month-wrap-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.month-wrap-highlights span{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #e5eadf;border-radius:12px;background:rgba(255,255,250,.77)}.month-wrap-highlights small{color:#7d8a7e;font-size:8px;font-weight:800;letter-spacing:.45px}.month-wrap-highlights b{color:#315541;font-size:11px;overflow-wrap:anywhere}.month-wrap-share{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 15px;border:1px solid #d6e3d4;border-radius:11px;background:rgba(255,255,250,.86);color:#315f4d;font-size:11px;font-weight:700}.month-wrap-share:hover{background:#fff;border-color:#a8c4aa}
+.task-streak-card{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 15px;border:1px solid #e0e8dc;border-radius:14px;background:linear-gradient(110deg,rgba(255,255,250,.94),rgba(239,245,234,.84))}.task-streak-flame{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:#f7ead9;color:#bb7950}.task-streak-card>div{display:grid;gap:2px;min-width:0;flex:1}.task-streak-card>div>b{color:#315541;font-size:17px}.task-streak-card>div>small{color:#748176;font-size:10px}.task-streak-best{color:#758277;font-size:10px;white-space:nowrap}.task-streak-toggle{margin-top:12px!important;padding-top:12px;border-top:1px solid #e5e8df}
+.range-chart-bars.month-weeks{grid-template-columns:repeat(5,minmax(0,1fr))}
+.analysis-month-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin:-7px 0 14px}.analysis-month-nav b{text-transform:capitalize;color:#405c4a;font-size:13px;min-width:120px;text-align:center}.analysis-month-nav .calendar-nav:disabled{opacity:.35;cursor:not-allowed}
+.task-streak-week{display:flex;gap:5px;align-items:center;margin-top:4px}.task-streak-week span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:26px;color:#78847a;font-size:8px}.task-streak-week span i{width:12px;height:12px;border:1.5px solid #cbd4c8;border-radius:50%}.task-streak-week span.done i{display:none}.task-streak-week span.done{color:#3f765a}.task-streak-week span.today{font-weight:800;color:#315541}.task-streak-week span.future{opacity:.48}.task-streak-week span svg{color:#58876a}
+.quick-template-suggestions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}.quick-template-suggestions>span{grid-column:1/-1;color:#7a887d;font-size:9px;font-weight:700}.quick-template-suggestions button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:48px;padding:7px;border:1px solid #e3e9df;border-radius:10px;background:#fbfcf8;color:#4a7058;text-align:left}.quick-template-suggestions button>span{display:grid;min-width:0;gap:3px}.quick-template-suggestions b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#405447;font-size:9px}.quick-template-suggestions small{color:#77847a;font-size:8px}.task-reminder-toggle{display:flex;align-items:flex-start;gap:10px;margin:12px 0;padding:12px;border:1px solid #e2e8df;border-radius:12px;background:#f8faf5}.task-reminder-toggle input{width:20px;height:20px;accent-color:#397466;flex:none}.task-reminder-toggle span{display:grid;gap:3px}.task-reminder-toggle b{font-size:11px;color:#365342}.task-reminder-toggle small{font-size:9px;line-height:1.45;color:#718077}.completed-task-history .analysis-detail-row>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.completed-task-history .analysis-detail-row>span small{color:#8a968d;font-size:9px}.completed-task-history .analysis-detail-row>button{min-height:36px;border:1px solid #e0e7dc;border-radius:8px;background:#fff;color:#4d715a;padding:0 9px;font-size:9px;white-space:nowrap}
+@media(max-width:650px){
+  .month-wrap-card{grid-template-columns:1fr;gap:13px;padding:15px}.month-wrap-card h3{font-size:19px}.month-wrap-highlights{gap:6px}.month-wrap-highlights span{padding:8px}.month-wrap-highlights small{font-size:7px}.month-wrap-highlights b{font-size:10px}
+  .task-streak-card{gap:9px;padding:10px}.task-streak-best{font-size:9px}
+  .habit-check,.habit-check.large{width:44px;height:44px;min-width:44px;min-height:44px;flex:none;border-radius:13px}
+  .quick-capture-modal .quick-capture-input{min-height:48px;font-size:16px}
+  .quick-capture-actions button,.overdue-task-actions button{min-height:44px}.notification-consent-context{padding:10px 12px;border-left:3px solid #71947b;border-radius:8px;background:#f0f5ed;line-height:1.55}
+  .mobile-tab{min-height:48px}
+}
