@@ -7,7 +7,7 @@ import {
   AlarmClock, ArrowRight, ArrowDownToLine, Upload, Bell, BookOpen, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3,
   Flame, Flower2, Focus, LayoutGrid, Menu, MoreHorizontal, Pause,
-  Play, Plus, Search, Pencil, Trash2, Undo2, ShieldCheck, Settings2, Sparkles, Target, TrendingUp, X, Zap,
+  Play, Plus, Search, Pencil, Trash2, Undo2, Share2, ShieldCheck, Settings2, Sparkles, Target, TrendingUp, X, Zap,
 } from 'lucide-react'
 
 type Tab = 'Gelen Kutusu' | 'Şimdi' | 'Takvim' | 'Alışkanlıklar' | 'Öğrenme' | 'Analiz'
@@ -670,6 +670,68 @@ function App() {
     const key = dateKey(next)
     setSelectedDay(key)
     setCalendarAnchor(key)
+  }
+  async function shareMonthWrap() {
+    const monthLabel = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(`${analysisMonth}-01T12:00:00`))
+    const shareText = `${monthLabel}: ${completedInPeriodTasks.length} görev tamamladım. Planlanan görev tamamlama oranım %${rangeCompletion}. Daytask aylık özetim.`
+    const canvas = document.createElement('canvas')
+    canvas.width = 1080
+    canvas.height = 1350
+    const context = canvas.getContext('2d')
+    if (context) {
+      context.fillStyle = '#f4f4eb'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      const gradient = context.createLinearGradient(0, 0, 1080, 900)
+      gradient.addColorStop(0, '#285b50')
+      gradient.addColorStop(1, '#4e8a73')
+      context.fillStyle = gradient
+      context.fillRect(0, 0, canvas.width, 660)
+      context.fillStyle = '#d9e9da'
+      context.font = '700 34px sans-serif'
+      context.fillText('DAYTASK · AYLIK ÖZET', 76, 95)
+      context.fillStyle = '#ffffff'
+      context.font = '700 64px sans-serif'
+      context.fillText(monthLabel, 76, 220)
+      context.font = '700 146px sans-serif'
+      context.fillText(String(completedInPeriodTasks.length), 70, 430)
+      context.font = '600 42px sans-serif'
+      context.fillText('görev tamamlandı', 82, 505)
+      context.fillStyle = '#e7f1e7'
+      context.font = '400 31px sans-serif'
+      context.fillText(`${rangeDoneTasks} / ${rangeTasks.length} zamanı gelen görev · %${rangeCompletion}`, 82, 585)
+      context.fillStyle = '#294b3c'
+      context.font = '700 27px sans-serif'
+      context.fillText('BU AYIN ÖNE ÇIKANLARI', 78, 750)
+      context.font = '500 39px sans-serif'
+      context.fillText(`En çok tamamlanan alan: ${topCompletedCategory?.category ?? 'Henüz kayıt yok'}`, 78, 835, 920)
+      context.fillText(`En aktif gün: ${bestWeekday?.count ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][bestWeekday.weekday] : 'Henüz kayıt yok'}`, 78, 925, 920)
+      context.fillText(`Kaydedilen odak: ${formatDuration(rangeFocusSeconds)}`, 78, 1015, 920)
+      context.fillStyle = '#708078'
+      context.font = '400 27px sans-serif'
+      context.fillText('Bu kart yalnızca senin paylaşım seçiminle oluşturuldu.', 78, 1210)
+      context.font = '600 25px sans-serif'
+      context.fillText('Kişisel görev adları ve notlar paylaşılmaz.', 78, 1260)
+    }
+    const blob = context ? await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png')) : null
+    const file = blob && typeof File !== 'undefined' ? new File([blob], `daytask-${analysisMonth}-ozet.png`, { type: 'image/png' }) : null
+    try {
+      if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: `${monthLabel} · Daytask özeti`, text: shareText })
+      } else if (navigator.share) {
+        await navigator.share({ title: `${monthLabel} · Daytask özeti`, text: shareText })
+      } else if (file) {
+        const url = URL.createObjectURL(file)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = file.name
+        link.click()
+        URL.revokeObjectURL(url)
+        setToast('Aylık özet görseli indirildi; paylaşımını sen seçebilirsin.')
+      } else setToast('Bu tarayıcıda paylaşım kullanılamıyor.')
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      setToast('Özet paylaşılamadı; yeniden deneyebilirsin.')
+    }
   }
   function shiftAnalysisMonth(direction: number) {
     const next = new Date(`${analysisMonth}-01T12:00:00`)
@@ -1412,7 +1474,7 @@ function App() {
           <div className="insight-tile"><span className="section-kicker">ODAK SÜRESİ</span><b>{Math.floor(rangeFocusSeconds / 3600)}<small>sa</small></b><small>{Math.floor((rangeFocusSeconds % 3600) / 60)} dk kaydedildi</small></div>
           <div className="insight-tile"><span className="section-kicker">ALIŞKANLIK İŞARETLERİ</span><b>{rangeHabitChecks}</b><small>seçili dönemde kaydedildi</small></div>
           <div className="insight-tile"><span className="section-kicker">ÖĞRENME ODAĞI</span><b>{Math.floor(rangeStudySeconds / 3600)}<small>sa</small></b><small>{Math.floor((rangeStudySeconds % 3600) / 60)} dk · timer + manuel kayıt</small></div>
-        </div>{analysisPeriod === 'month' && <section className="month-wrap-card" aria-label="Aylık özet"><div><span className="section-kicker">AYLIK ÖZET · {new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(`${analysisMonth}-01T12:00:00`))}</span><h3>{completedInPeriodTasks.length} görev tamamlandı</h3><p>{rangeDoneTasks} / {rangeTasks.length} zamanı gelen planlı görev · {rangeCompletion}% tamamlanma</p></div><div className="month-wrap-highlights"><span><small>EN ÇOK TAMAMLANAN ALAN</small><b>{topCompletedCategory ? `${topCompletedCategory.category} · ${topCompletedCategory.count}` : 'Henüz kayıt yok'}</b></span><span><small>EN AKTİF GÜN</small><b>{bestWeekday?.count ? `${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][bestWeekday.weekday]} · ${bestWeekday.count} görev` : 'Henüz kayıt yok'}</b></span><span><small>ODAK / ALIŞKANLIK</small><b>{formatDuration(rangeFocusSeconds)} · {rangeHabitChecks} işaret</b></span></div></section>}<div className="insights-grid"><section className="chart-card"><div className="section-heading"><div><span className="section-kicker">PLAN / ODAK KAYDI</span><h3>Plan ve odak zamanın</h3></div><span className="range-indicator">{analysisPeriod === 'week' ? 'Bu hafta' : analysisPeriod === 'month' ? 'Bu ay' : 'Son 4 hafta'}</span></div><div className="legend"><span><i className="legend-planned" /> Planlanan</span><span><i className="legend-actual" /> Odak kaydı</span></div><div className={`chart-bars range-chart-bars ${analysisPeriod === '4weeks' ? 'four-weeks' : analysisPeriod === 'month' ? 'month-weeks' : ''}`}>{rangeChartItems.some((item) => item.planned > 0 || item.focus > 0) ? rangeChartItems.map((item) => <div className="chart-day" key={item.label}><div className="bar-pair"><i title={`Planlanan ${item.planned} dakika`} style={{ height: `${item.planned ? Math.max(4, item.planned / rangeMaxMinutes * 100) : 0}%` }} /><i title={`Odak ${Math.floor(item.focus / 60)} dakika`} style={{ height: `${item.focus ? Math.max(4, item.focus / 60 / rangeMaxMinutes * 100) : 0}%` }} /></div><small>{item.label}</small></div>) : <p className="empty-data-note">Bu dönemde plan veya zamanlayıcı kaydı yok.</p>}</div></section><section className="category-card"><div className="section-heading compact"><div><span className="section-kicker">KATEGORİ DAĞILIMI</span><h3>Odak alanların</h3></div><button className="more-round"><MoreHorizontal size={18} /></button></div><div className="category-breakdown"><div className="donut-chart" style={{ background: rangeDonutGradient }}><div><b>{rangeFocusSeconds ? Math.floor(rangeFocusSeconds / 3600) : '—'}</b><small>sa odak</small></div></div><div className="category-legend">{rangeCategoryTotals.length ? rangeCategoryTotals.map((item) => <div key={item.category}><i style={{ background: categoryPalette[item.category] ?? '#a89aba' }} /><span>{item.category}</span><b>{Math.round(item.seconds / rangeTotalCategorySeconds * 100)}%</b></div>) : <p className="empty-data-note">Odak oturumu kaydedildikçe kategori dağılımı burada görünür.</p>}</div></div></section><section className="trend-card"><div className="section-heading"><div><span className="section-kicker">KÜÇÜK BİR İÇGÖRÜ</span><h3>{analysisPeriod === 'week' ? 'Bu haftanın odağı' : analysisPeriod === 'month' ? 'Bu ayın özeti' : 'Son 4 haftanın özeti'}</h3></div><span className="trend-icon"><TrendingUp size={17} /></span></div><p>{rangeSessionCount ? <>Seçili dönemde <b>{rangeSessionCount} odak oturumu</b> kaydettin; toplam {Math.floor(rangeFocusSeconds / 60)} dakika timer kaydı var.</> : 'Bu dönemde timer oturumu kaydı yok. İlk oturumunu tamamladığında burada görünür.'}</p><div className="trend-bottom"><span><Sparkles size={14} /> Veriden öğren, kendine göre planla.</span><button onClick={() => setAnalysisDetailOpen(true)}>Ayrıntılar <ArrowRight size={14} /></button></div></section><section className="category-time-card"><div className="section-heading"><div><span className="section-kicker">SÜRE KAYDI</span><h3>Plan ve odak verisi</h3></div><span className="range-indicator">{analysisPeriod === 'week' ? 'Bu hafta' : analysisPeriod === 'month' ? 'Bu ay' : 'Son 4 hafta'}</span></div><div className="accuracy-row"><span>Zamanı gelen plan {rangeElapsedPlanMinutes} dk · kaydedilen {Math.floor(rangeFocusSeconds / 60)} dk</span><b>{rangeElapsedPlanMinutes ? `${rangeRecordedOfPlanned}%` : '—'}</b></div><div className="accuracy-track"><i style={{ width: `${rangeElapsedPlanMinutes ? rangeRecordedOfPlanned : 0}%` }} /></div><p>Odak verisi yalnızca zamanlayıcıyla kaydedilen oturumları içerir; görev süresi gerçekleşen süre sayılmaz.</p></section></div><section className="data-tools-card"><div className="data-tools-illustration"><ShieldCheck size={20} /></div><div className="data-tools-copy"><span className="section-kicker">VERİLERİNİN KONTROLÜ SENDE</span><h3>Yedekle veya geri yükle</h3><p>Veriler varsayılan olarak bu cihazda kalır. JSON yedeği görevleri, rutinleri, öğrenme hedeflerini, özel kategorileri ve kayıtları içerir.</p></div><div className="data-tools-actions"><button className="secondary-action-button" onClick={exportBackup}><ArrowDownToLine size={15} /> Yedek indir</button><button className="add-task-button" onClick={() => importInputRef.current?.click()}><Upload size={15} /> Yedek seç</button><input ref={importInputRef} className="visually-hidden-file" type="file" accept="application/json,.json" onChange={importBackup} /></div></section></section>}
+        </div>{analysisPeriod === 'month' && <section className="month-wrap-card" aria-label="Aylık özet"><div><span className="section-kicker">AYLIK ÖZET · {new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(`${analysisMonth}-01T12:00:00`))}</span><h3>{completedInPeriodTasks.length} görev tamamlandı</h3><p>{rangeDoneTasks} / {rangeTasks.length} zamanı gelen planlı görev · {rangeCompletion}% tamamlanma</p></div><div className="month-wrap-highlights"><span><small>EN ÇOK TAMAMLANAN ALAN</small><b>{topCompletedCategory ? `${topCompletedCategory.category} · ${topCompletedCategory.count}` : 'Henüz kayıt yok'}</b></span><span><small>EN AKTİF GÜN</small><b>{bestWeekday?.count ? `${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][bestWeekday.weekday]} · ${bestWeekday.count} görev` : 'Henüz kayıt yok'}</b></span><span><small>ODAK / ALIŞKANLIK</small><b>{formatDuration(rangeFocusSeconds)} · {rangeHabitChecks} işaret</b></span></div><button type="button" className="month-wrap-share" onClick={shareMonthWrap}><Share2 size={16} /> Özeti paylaş</button></section>}<div className="insights-grid"><section className="chart-card"><div className="section-heading"><div><span className="section-kicker">PLAN / ODAK KAYDI</span><h3>Plan ve odak zamanın</h3></div><span className="range-indicator">{analysisPeriod === 'week' ? 'Bu hafta' : analysisPeriod === 'month' ? 'Bu ay' : 'Son 4 hafta'}</span></div><div className="legend"><span><i className="legend-planned" /> Planlanan</span><span><i className="legend-actual" /> Odak kaydı</span></div><div className={`chart-bars range-chart-bars ${analysisPeriod === '4weeks' ? 'four-weeks' : analysisPeriod === 'month' ? 'month-weeks' : ''}`}>{rangeChartItems.some((item) => item.planned > 0 || item.focus > 0) ? rangeChartItems.map((item) => <div className="chart-day" key={item.label}><div className="bar-pair"><i title={`Planlanan ${item.planned} dakika`} style={{ height: `${item.planned ? Math.max(4, item.planned / rangeMaxMinutes * 100) : 0}%` }} /><i title={`Odak ${Math.floor(item.focus / 60)} dakika`} style={{ height: `${item.focus ? Math.max(4, item.focus / 60 / rangeMaxMinutes * 100) : 0}%` }} /></div><small>{item.label}</small></div>) : <p className="empty-data-note">Bu dönemde plan veya zamanlayıcı kaydı yok.</p>}</div></section><section className="category-card"><div className="section-heading compact"><div><span className="section-kicker">KATEGORİ DAĞILIMI</span><h3>Odak alanların</h3></div><button className="more-round"><MoreHorizontal size={18} /></button></div><div className="category-breakdown"><div className="donut-chart" style={{ background: rangeDonutGradient }}><div><b>{rangeFocusSeconds ? Math.floor(rangeFocusSeconds / 3600) : '—'}</b><small>sa odak</small></div></div><div className="category-legend">{rangeCategoryTotals.length ? rangeCategoryTotals.map((item) => <div key={item.category}><i style={{ background: categoryPalette[item.category] ?? '#a89aba' }} /><span>{item.category}</span><b>{Math.round(item.seconds / rangeTotalCategorySeconds * 100)}%</b></div>) : <p className="empty-data-note">Odak oturumu kaydedildikçe kategori dağılımı burada görünür.</p>}</div></div></section><section className="trend-card"><div className="section-heading"><div><span className="section-kicker">KÜÇÜK BİR İÇGÖRÜ</span><h3>{analysisPeriod === 'week' ? 'Bu haftanın odağı' : analysisPeriod === 'month' ? 'Bu ayın özeti' : 'Son 4 haftanın özeti'}</h3></div><span className="trend-icon"><TrendingUp size={17} /></span></div><p>{rangeSessionCount ? <>Seçili dönemde <b>{rangeSessionCount} odak oturumu</b> kaydettin; toplam {Math.floor(rangeFocusSeconds / 60)} dakika timer kaydı var.</> : 'Bu dönemde timer oturumu kaydı yok. İlk oturumunu tamamladığında burada görünür.'}</p><div className="trend-bottom"><span><Sparkles size={14} /> Veriden öğren, kendine göre planla.</span><button onClick={() => setAnalysisDetailOpen(true)}>Ayrıntılar <ArrowRight size={14} /></button></div></section><section className="category-time-card"><div className="section-heading"><div><span className="section-kicker">SÜRE KAYDI</span><h3>Plan ve odak verisi</h3></div><span className="range-indicator">{analysisPeriod === 'week' ? 'Bu hafta' : analysisPeriod === 'month' ? 'Bu ay' : 'Son 4 hafta'}</span></div><div className="accuracy-row"><span>Zamanı gelen plan {rangeElapsedPlanMinutes} dk · kaydedilen {Math.floor(rangeFocusSeconds / 60)} dk</span><b>{rangeElapsedPlanMinutes ? `${rangeRecordedOfPlanned}%` : '—'}</b></div><div className="accuracy-track"><i style={{ width: `${rangeElapsedPlanMinutes ? rangeRecordedOfPlanned : 0}%` }} /></div><p>Odak verisi yalnızca zamanlayıcıyla kaydedilen oturumları içerir; görev süresi gerçekleşen süre sayılmaz.</p></section></div><section className="data-tools-card"><div className="data-tools-illustration"><ShieldCheck size={20} /></div><div className="data-tools-copy"><span className="section-kicker">VERİLERİNİN KONTROLÜ SENDE</span><h3>Yedekle veya geri yükle</h3><p>Veriler varsayılan olarak bu cihazda kalır. JSON yedeği görevleri, rutinleri, öğrenme hedeflerini, özel kategorileri ve kayıtları içerir.</p></div><div className="data-tools-actions"><button className="secondary-action-button" onClick={exportBackup}><ArrowDownToLine size={15} /> Yedek indir</button><button className="add-task-button" onClick={() => importInputRef.current?.click()}><Upload size={15} /> Yedek seç</button><input ref={importInputRef} className="visually-hidden-file" type="file" accept="application/json,.json" onChange={importBackup} /></div></section></section>}
       </main>
 
       <nav className="mobile-tab-bar" aria-label="Alt gezinme">
