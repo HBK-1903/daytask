@@ -412,8 +412,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const status = payload?.status
     const now = Date.now()
     if (status === 'completed' || status === 'dismissed') {
-      await env.hbkd1.prepare('UPDATE tasks SET status = ?, next_reminder_at = ?, action_nonce = ?, updated_at = ? WHERE id = ?')
-        .bind(status, 0, createActionNonce(), now, id).run()
+      await env.hbkd1.prepare('DELETE FROM tasks WHERE id = ?').bind(id).run()
     } else if ((status === 'pending' || status === 'snoozed') && typeof payload?.dueAt === 'number' && Number.isFinite(payload.dueAt)) {
       await env.hbkd1.prepare('UPDATE tasks SET status = ?, due_at = ?, next_reminder_at = ?, reminder_count = 0, action_nonce = ?, updated_at = ? WHERE id = ?')
         .bind('pending', payload.dueAt, payload.dueAt, createActionNonce(), now, id).run()
@@ -465,6 +464,7 @@ async function processDueReminders(env: Env): Promise<void> {
   const now = Date.now()
   const configured = await env.hbkd1.prepare('SELECT quiet_start AS quietStart, quiet_end AS quietEnd, wording, privacy_mode AS privacyMode FROM reminder_settings WHERE owner = ?').bind('owner').first<{ quietStart: string; quietEnd: string; wording: 'brief' | 'task'; privacyMode: number }>()
   const settings = configured ? { ...configured, privacyMode: Boolean(configured.privacyMode) } : { quietStart: '22:00', quietEnd: '08:00', wording: 'brief' as const, privacyMode: true }
+  await env.hbkd1.prepare("DELETE FROM tasks WHERE status IN ('completed', 'dismissed')").run()
   if (isInQuietHours(new Date(now), settings.quietStart, settings.quietEnd)) return
   const dueTasks = await env.hbkd1.prepare(`SELECT id, title, category, reminder_interval_minutes AS intervalMinutes,
     action_nonce AS actionNonce, action_api_url AS actionApiUrl

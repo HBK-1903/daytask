@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, isHabitScheduledOnWeekday, getReminderSyncFailure, getSnoozeDate, getTaskCompletionStreak, isTaskCountableForAnalytics } from '../.test-dist/domain.js'
+import { parseBackup } from '../.test-dist/backup.js'
+import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, isHabitScheduledOnWeekday, getReminderSyncFailure, getSnoozeDate, getTaskCompletionDates, getTaskCompletionStreak, getTaskSnapshotAt, isTaskCountableForAnalytics } from '../.test-dist/domain.js'
 import { parseQuickTaskInput } from '../.test-dist/quickAdd.js'
 import { getSessionExpiryMs, isSessionExpiredLocally } from '../.test-dist/session.js'
 import { getNextOccurrenceDate, shiftDateByDays } from '../.test-dist/repeat.js'
@@ -90,6 +91,45 @@ test('reminder sync reports rejected and non-2xx requests but accepts a full suc
   assert.equal(getReminderSyncFailure([{ status: 'fulfilled', value: { ok: true, status: 200 } }]), null)
   assert.equal(getReminderSyncFailure([{ status: 'fulfilled', value: { ok: false, status: 503 } }]), 'Worker isteği başarısız (HTTP 503).')
   assert.equal(getReminderSyncFailure([{ status: 'rejected', reason: new Error('offline') }]), 'Bağlantı kurulamadı.')
+})
+
+test('backup validation accepts bounded valid data and rejects malformed dates and oversized collections', () => {
+  const valid = { format: 'violet-focus-backup-v1', tasks: [{ id: 1, title: 'Read', category: 'Study', time: '10:30', duration: 25, done: false }], habits: [{ id: 2, name: 'Walk' }], focusSessions: [], manualStudyLogs: [], learningGoals: [] }
+  assert.equal(parseBackup(valid).tasks.length, 1)
+  assert.throws(() => parseBackup({ ...valid, tasks: [{ ...valid.tasks[0], date: '2026-02-30' }] }), /görev kayıtları/i)
+  assert.throws(() => parseBackup({ ...valid, tasks: [{ ...valid.tasks[0], time: '27:99' }] }), /görev kayıtları/i)
+  assert.throws(() => parseBackup({ ...valid, tasks: Array(10001).fill(valid.tasks[0]) }), /sınırını aşıyor/i)
+})
+
+test('task snapshots reconstruct the schedule and completion state as of a historical cutoff', () => {
+  const stamp = (day) => new Date(2026, 9, day, 12).getTime()
+  const createdAt = new Date(2026, 8, 30, 12).getTime()
+  const task = { id: 41, title: 'Plan', date: '2026-10-11', time: '10:00', done: false, createdAt }
+  const events = [
+    { taskId: 41, type: 'created', occurredAt: createdAt, toDate: '2026-10-10' },
+    { taskId: 41, type: 'rescheduled', occurredAt: stamp(4), fromDate: '2026-10-10', toDate: '2026-10-11' },
+    { taskId: 41, type: 'completed', occurredAt: stamp(5) },
+    { taskId: 41, type: 'reopened', occurredAt: stamp(9) },
+  ]
+  assert.deepEqual(getTaskSnapshotAt(task, events, stamp(3), '2026-10-01'), { date: '2026-10-10', done: false, archived: false, completedAt: undefined })
+  assert.deepEqual(getTaskSnapshotAt(task, events, stamp(6), '2026-10-01'), { date: '2026-10-11', done: true, archived: false, completedAt: stamp(5) })
+  assert.deepEqual(getTaskSnapshotAt(task, events, stamp(10), '2026-10-01'), { date: '2026-10-11', done: false, archived: false, completedAt: undefined })
+  assert.equal(getTaskSnapshotAt({ ...task, createdAt: stamp(30) }, events, new Date(2026, 8, 29, 12).getTime(), '2026-10-01'), null)
+  const archived = [...events.slice(0, 1), { taskId: 41, type: 'archived', occurredAt: stamp(7) }, { taskId: 41, type: 'restored', occurredAt: stamp(8) }]
+  assert.equal(getTaskSnapshotAt(task, archived, stamp(7), '2026-10-01')?.archived, true)
+  assert.equal(getTaskSnapshotAt(task, archived, stamp(8), '2026-10-01')?.archived, false)
+  assert.equal(getTaskSnapshotAt(task, [{ taskId: 41, type: 'deleted', occurredAt: stamp(7) }], stamp(7), '2026-10-01')?.archived, true)
+})
+
+test('task completion dates use durable completion events, ignore undone completions, and exclude examples', () => {
+  const time = (day) => new Date(2026, 9, day, 12).getTime()
+  const events = [
+    { id: 'a', taskId: 1, type: 'completed', occurredAt: time(26) },
+    { id: 'b', taskId: 2, type: 'completed', occurredAt: time(27) },
+    { id: 'c', taskId: 3, type: 'completed', occurredAt: time(28) },
+    { id: 'undo', taskId: 3, type: 'reopened', occurredAt: time(28), reversesEventId: 'c' },
+  ]
+  assert.deepEqual(getTaskCompletionDates(events, [2]), ['2026-10-26'])
 })
 
 test('task completion streak requires completed task dates, pauses through today, and records longest run', () => {

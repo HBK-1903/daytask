@@ -28,12 +28,21 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil((async () => {
     const data = event.notification.data || {}
-    const target = new URL(data.url || '/', self.location.origin)
+    let target = new URL('/', self.location.origin)
+    try {
+      const candidate = new URL(typeof data.url === 'string' ? data.url : '/', self.location.origin)
+      if (candidate.origin === self.location.origin) target = candidate
+    } catch { /* open the trusted app root if a push URL is malformed */ }
     const action = ['complete', 'snooze', 'dismiss'].includes(event.action) ? event.action : ''
-    if (action && data.taskId && data.actionUrl && data.actionToken) {
+    let actionEndpoint = null
+    try {
+      const candidate = new URL(typeof data.actionUrl === 'string' ? data.actionUrl : '')
+      if (candidate.protocol === 'https:' && candidate.pathname === '/api/reminders/action' && !candidate.username && !candidate.password && !candidate.search && !candidate.hash) actionEndpoint = candidate.href
+    } catch { /* malformed endpoint: do not send the one-time action token */ }
+    if (action && data.taskId && actionEndpoint && data.actionToken) {
       target.searchParams.set('reminderAction', action)
       try {
-        const response = await fetch(data.actionUrl, {
+        const response = await fetch(actionEndpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ taskId: String(data.taskId), actionToken: data.actionToken, action }),

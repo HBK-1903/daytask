@@ -18,6 +18,7 @@ import './review-repeat-project.css'
 import './inbox.css'
 import './finish-polish.css'
 import './theme.css'
+import './interaction.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,

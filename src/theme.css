@@ -1,4 +1,10 @@
 /* Daytask's calm, warm-paper + sage theme. Keep status colors distinct from the primary brand. */
+.notification-diagnostics{display:grid;gap:4px;padding:12px;margin:10px 0 14px;border-radius:14px;background:var(--lavender);color:var(--muted);font-size:12px;line-height:1.5}
+.notification-diagnostics b{color:var(--ink);font-size:13px}
+.history-deleted-label{flex:none;color:var(--muted);font-size:11px;padding:6px 8px}
+.storage-warning{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff2df;color:#513817;border:1px solid #e6c78f;border-radius:12px;font-size:13px}
+.storage-warning button{min-height:44px;min-width:44px;padding:8px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit}
+@media(max-width:520px){.storage-warning{align-items:flex-start;flex-wrap:wrap}.storage-warning span{flex:1 1 100%}}
 :root{
   color-scheme:light;
   --ink:#263a33;--muted:#727f78;--purple:#397466;--purple-dark:#285c50;
