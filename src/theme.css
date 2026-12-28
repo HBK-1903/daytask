@@ -37,4 +37,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .toast{background:#294c41}
 .mobile-tab-bar{border-color:#e5e4da;background:rgba(255,255,250,.94);box-shadow:0 -7px 24px rgba(38,58,51,.08)}
 .mobile-tab{color:#65766d}.mobile-tab.active{color:#285c50;background:linear-gradient(180deg,#e7efe6,#f5f6ef)}.mobile-tab.active svg{filter:drop-shadow(0 2px 4px rgba(57,116,102,.16))}
-@media(max-width:650px){body{background:radial-gradient(ellipse at 10% 4%,#fff 0,rgba(255,255,255,.48) 25%,transparent 55%),#f5f3ec}}
+/* Warm Sage + restrained Liquid Glass: translucent layers, soft highlights, readable surfaces. */
+:root{--sage-glass:rgba(250,252,247,.76);--sage-glass-strong:rgba(255,255,250,.9);--sage-glass-line:rgba(255,255,255,.78);--sage-glass-shadow:0 12px 34px rgba(45,70,58,.09)}
+.topbar{background:rgba(250,252,247,.78);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25)}
+.sidebar{background:rgba(250,252,247,.78);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2)}
+.progress-card,.habit-card,.schedule-section,.day-agenda,.side-note,.glass-note,.stat-tile,.insight-tile,.chart-card,.category-card,.trend-card,.category-time-card,.habits-main-card,.consistency-card,.study-log{background:var(--sage-glass-strong);box-shadow:0 5px 20px rgba(45,70,58,.045),inset 0 1px 0 #ffffffb8}
+.profile-switch,.icon-button,.date-chip{background:var(--sage-glass-strong);box-shadow:inset 0 1px 0 #fff}
+.mobile-tab-bar{background:rgba(247,250,243,.78);border-color:var(--sage-glass-line);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 -10px 30px rgba(38,58,51,.11),inset 0 1px 0 #ffffffd9}
+.mobile-tab.active{background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(220,237,222,.82));border:1px solid rgba(255,255,255,.9);box-shadow:0 3px 12px rgba(45,83,67,.12),inset 0 1px 0 #fff}
+.task-modal{background:rgba(255,255,250,.96);box-shadow:0 20px 60px rgba(32,52,43,.2)}
+@media(max-width:650px){body{background:radial-gradient(ellipse at 10% 4%,#fff 0,rgba(255,255,255,.48) 25%,transparent 55%),#f5f3ec}.topbar{background:rgba(250,252,247,.76)}.mobile-tab-bar{left:8px;right:8px;bottom:calc(7px + env(safe-area-inset-bottom));border:1px solid var(--sage-glass-line);border-radius:20px;padding:6px 5px;box-shadow:0 9px 30px rgba(38,58,51,.14),inset 0 1px 0 #ffffffd9}.main-area{padding-bottom:calc(88px + env(safe-area-inset-bottom))}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.topbar,.sidebar,.mobile-tab-bar{background:#f7f8f2}}
+@media(prefers-reduced-transparency:reduce){.topbar,.sidebar,.mobile-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#f7f8f2}.mobile-tab-bar{border-color:#dfe5da}}
+/* Thumb-friendly controls for a real-world phone, without enlarging the layout excessively. */
+@media(max-width:650px){
+  .habit-check,.habit-check.large{width:44px;height:44px;min-width:44px;min-height:44px;flex:none;border-radius:13px}
+  .quick-capture-modal .quick-capture-input{min-height:48px;font-size:16px}
+  .quick-capture-actions button,.overdue-task-actions button{min-height:44px}
+  .mobile-tab{min-height:48px}
+}

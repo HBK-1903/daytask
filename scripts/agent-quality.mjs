@@ -25,6 +25,7 @@ for (const invariant of ['never silently rearrange', 'user approval', 'personal 
 if (!appSource.includes('app-shell theme-sage')) throw new Error('The reviewed sage theme is not applied to the application shell.')
 if (!theme.includes('--purple:#397466') || !polish.includes('prefers-reduced-motion')) throw new Error('Theme is missing its sage token or reduced-motion support.')
 if (!mobileCss.includes('grid-template-columns:repeat(6,minmax(0,1fr))')) throw new Error('Mobile navigation must reserve a column for all six primary destinations.')
+if (!theme.includes('.habit-check,.habit-check.large{width:44px;height:44px')) throw new Error('Mobile habit controls must keep a thumb-friendly 44px touch target.')
 console.log('Product guardrails and sage theme checks passed.')
 
 const commands = [
