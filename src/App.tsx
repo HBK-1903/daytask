@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, getReminderSyncFailure, getSnoozeDate, getTaskCompletionDates, getTaskCompletionStreak, getTaskSnapshotAt, isHabitScheduledOnWeekday, isTaskCountableForAnalytics } from './domain'
+import { getElapsedSeconds, getHabitCalendarState, getHabitWeekMetrics, getSnoozeDate, getTaskCompletionDates, getTaskCompletionStreak, getTaskSnapshotAt, isHabitScheduledOnWeekday, isTaskCountableForAnalytics } from './domain'
 import { parseQuickTaskInput } from './quickAdd'
 import { readPersistent, saveCoreRecord, writePersistent, writePersistentBatch } from './persistence'
 import { parseBackup } from './backup'
-import { isSessionExpiredLocally } from './session'
 import { getNextOccurrenceDate, shiftDateByDays, type RepeatRule } from './repeat'
 import {
-  AlarmClock, ArrowRight, ArrowDownToLine, Upload, Bell, BookOpen, CalendarDays,
+  AlarmClock, ArrowRight, ArrowDownToLine, Upload, BookOpen, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3,
   Flame, Flower2, Focus, LayoutGrid, Menu, MoreHorizontal, Pause,
   Play, Plus, Search, Pencil, Trash2, Undo2, Share2, ShieldCheck, Settings2, Sparkles, Target, TrendingUp, X, Zap,
@@ -14,7 +13,7 @@ import {
 
 type Tab = 'Gelen Kutusu' | 'Şimdi' | 'Takvim' | 'Alışkanlıklar' | 'Öğrenme' | 'Analiz'
 type ChecklistItem = { id: string; title: string; done: boolean }
-type Task = { id: number; title: string; category: string; time: string; duration: number; done: boolean; archived?: boolean; color: string; icon: string; date?: string; inbox?: boolean; deadline?: string; createdAt?: number; completedAt?: number; isExample?: boolean; priority?: 'low' | 'normal' | 'high'; energy?: 'light' | 'steady' | 'deep'; notes?: string; project?: string; checklist?: ChecklistItem[]; repeatRule?: RepeatRule; repeatDayAnchor?: number; reminderEnabled?: boolean; isDeletedSnapshot?: boolean }
+type Task = { id: number; title: string; category: string; time: string; duration: number; done: boolean; archived?: boolean; color: string; icon: string; date?: string; inbox?: boolean; deadline?: string; createdAt?: number; completedAt?: number; isExample?: boolean; priority?: 'low' | 'normal' | 'high'; energy?: 'light' | 'steady' | 'deep'; notes?: string; project?: string; checklist?: ChecklistItem[]; repeatRule?: RepeatRule; repeatDayAnchor?: number; isDeletedSnapshot?: boolean }
 type Habit = { id: number; name: string; detail: string; icon: string; progress: number; checked: boolean; checkDates?: string[]; weeklyTarget?: number; frequencyMode?: 'weekly' | 'selectedDays'; scheduledDays?: number[]; isExample?: boolean }
 type FocusSession = { id: number; date: string; seconds: number; category: string; taskTitle: string; endedAt: number }
 type TaskEvent = { id: string; taskId: number; type: 'created' | 'rescheduled' | 'completed' | 'reopened' | 'archived' | 'deleted' | 'restored'; occurredAt: number; title: string; category: string; fromDate?: string; toDate?: string; reversesEventId?: string; duration?: number; time?: string }
@@ -27,7 +26,6 @@ type CalendarView = 'week' | 'month'
 type TaskSuggestion = { taskId: number; time: string; reason: string }
 type PomodoroKey = '25-5' | '45-10' | '50-10'
 type BackupData = { format: 'violet-focus-backup-v1'; tasks: Task[]; taskEvents?: TaskEvent[]; habits: Habit[]; focusSessions: FocusSession[]; manualStudyLogs: ManualStudyLog[]; learningGoals: LearningGoal[]; customCategories?: string[]; profile?: { name: string; gamificationEnabled: boolean; avatarDataUrl?: string; avatarTheme?: 'lavender' | 'violet' | 'rose' | 'sky' }; settings?: { pomodoroKey?: PomodoroKey; availableMinutes?: number; recommendationEnergy?: 'light' | 'steady' | 'deep' } }
-type EncryptedVault = { salt: string; iv: string; ciphertext: string; updatedAt?: number }
 const pomodoroPresets: { key: PomodoroKey; label: string; focus: number; rest: number }[] = [
   { key: '25-5', label: 'Kısa', focus: 25, rest: 5 },
   { key: '45-10', label: 'Standart', focus: 45, rest: 10 },
@@ -88,20 +86,6 @@ function removeStored(key: string) {
   catch { window.dispatchEvent(new CustomEvent('daytask-storage-error')); return false }
 }
 
-function toBase64Url(bytes: Uint8Array) {
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
-}
-function fromBase64Url(value: string) {
-  const base64 = value.replace(/-/g, '+').replace(/_/g, '/')
-  const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4))
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0))
-}
-async function deriveSyncKey(passphrase: string, salt: Uint8Array) {
-  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey'])
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
-}
 function timeToMinutes(time: string) {
   const [hours, minutes] = time.split(':').map(Number)
   return hours * 60 + minutes
@@ -209,7 +193,6 @@ function App() {
   const [taskChecklist, setTaskChecklist] = useState<ChecklistItem[]>([])
   const [checklistDraftText, setChecklistDraftText] = useState('')
   const [taskRepeatRule, setTaskRepeatRule] = useState<RepeatRule>('none')
-  const [taskReminderEnabled, setTaskReminderEnabled] = useState(false)
   const [plannerStep, setPlannerStep] = useState<1 | 2>(1)
   const [habitName, setHabitName] = useState('')
   const [habitWeeklyTarget, setHabitWeeklyTarget] = useState(7)
@@ -233,36 +216,12 @@ function App() {
   const [moveSelectionTaskId, setMoveSelectionTaskId] = useState<number | null>(null)
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
-  const [remindersOn, setRemindersOn] = useState(() => readStored('vf-reminders-enabled', false))
-  const [notificationPermission, setNotificationPermission] = useState<'unsupported' | NotificationPermission>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
-  const [reminderSyncState, setReminderSyncState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle')
-  const [reminderSyncError, setReminderSyncError] = useState('')
-  const [reminderSyncAttempt, setReminderSyncAttempt] = useState(0)
-  const syncedReminderIdsRef = useRef<number[]>(readStored('vf-reminder-task-ids', []))
   const [customCategories, setCustomCategories] = useState<string[]>(() => readStored('vf-custom-categories', []))
   const [customCategoryDraft, setCustomCategoryDraft] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [syncApiUrl, setSyncApiUrl] = useState(() => readStored('vf-sync-api', 'https://daytask.hasanbekirk02.workers.dev'))
-  const [syncToken, setSyncToken] = useState(() => readStored('vf-sync-token', ''))
-  const [authGateState, setAuthGateState] = useState<'checking' | 'required' | 'ready'>('checking')
-  const [accountGateMessage, setAccountGateMessage] = useState('')
-  const [syncPassword, setSyncPassword] = useState('')
-  const [accountEmail, setAccountEmail] = useState(() => readStored('vf-account-email', ''))
-  const [accountMode, setAccountMode] = useState<'login' | 'register' | 'recover'>(() => readStored('vf-account-email', '') ? 'login' : 'register')
-  const [accountSetupKey, setAccountSetupKey] = useState('')
-  const [accountRecoveryCodeInput, setAccountRecoveryCodeInput] = useState('')
-  const [accountNewPassword, setAccountNewPassword] = useState('')
-  const [pendingRecoveryCode, setPendingRecoveryCode] = useState('')
-  const [recoveryCodeSaved, setRecoveryCodeSaved] = useState(false)
-  const [syncPassphrase, setSyncPassphrase] = useState('')
-  const [syncStatus, setSyncStatus] = useState('')
-  const [quietStart, setQuietStart] = useState('22:00')
-  const [quietEnd, setQuietEnd] = useState('08:00')
-  const [reminderWording, setReminderWording] = useState<'brief' | 'task'>('brief')
-  const [privacyMode, setPrivacyMode] = useState(true)
 
   const availableCategories = useMemo(() => [...taskCategories, ...customCategories.map((label) => ({ label, icon: Focus, tone: 'lilac', description: 'Özel kategori' }))], [customCategories])
 
@@ -400,98 +359,14 @@ function App() {
   useEffect(() => { writeStored('vf-gamification-enabled', gamificationEnabled) }, [gamificationEnabled])
   useEffect(() => { writeStored('vf-task-streak-enabled', taskStreakEnabled) }, [taskStreakEnabled])
   useEffect(() => { writeStored('vf-custom-categories', customCategories) }, [customCategories])
-  useEffect(() => { writeStored('vf-sync-api', syncApiUrl) }, [syncApiUrl])
-  useEffect(() => { writeStored('vf-sync-token', syncToken) }, [syncToken])
-  useEffect(() => { writeStored('vf-account-email', accountEmail) }, [accountEmail])
   useEffect(() => {
-    if (!syncToken) { setAuthGateState('required'); return }
-    if (isSessionExpiredLocally(syncToken)) {
-      setSyncToken('')
-      setAuthGateState('required')
-      setAccountGateMessage('Oturum süren dolmuş. Yeniden giriş yap; bu cihazdaki yerel planların silinmez.')
-      return
-    }
-    setAuthGateState('ready')
-    void refreshAccountSession(syncToken)
+    for (const key of ['vf-sync-token', 'vf-account-email', 'vf-sync-api', 'vf-reminders-enabled', 'vf-reminder-task-ids']) removeStored(key)
+    if (!('serviceWorker' in navigator)) return
+    void navigator.serviceWorker.ready
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => subscription?.unsubscribe())
+      .catch(() => undefined)
   }, [])
-  useEffect(() => {
-    if (!syncToken || authGateState !== 'ready') return
-    const checkRenewal = () => { if (document.visibilityState === 'visible') void refreshAccountSession(syncToken) }
-    const timer = window.setInterval(checkRenewal, 24 * 60 * 60_000)
-    window.addEventListener('focus', checkRenewal)
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', checkRenewal) }
-  }, [syncToken, authGateState])
-  useEffect(() => { writeStored('vf-reminders-enabled', remindersOn) }, [remindersOn])
-  useEffect(() => {
-    const refreshPushState = async () => {
-      if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) {
-        setNotificationPermission('unsupported')
-        setRemindersOn(false)
-        return
-      }
-      setNotificationPermission(Notification.permission)
-      try {
-        const registration = await navigator.serviceWorker.ready
-        const subscription = await registration.pushManager.getSubscription()
-        setRemindersOn(Boolean(subscription))
-      } catch {
-        setRemindersOn(false)
-      }
-    }
-    void refreshPushState()
-    document.addEventListener('visibilitychange', refreshPushState)
-    return () => document.removeEventListener('visibilitychange', refreshPushState)
-  }, [])
-  useEffect(() => {
-    if (!settingsOpen || !syncToken) return
-    fetch(`${syncApiUrl}/api/sync`, { headers: { authorization: `Bearer ${syncToken}` } }).then((response) => {
-      if (response.status === 401) { setSyncToken(''); setSyncStatus('Worker oturumu sona ermiş. Yeniden giriş yapman gerekiyor.') }
-      else if (response.status >= 500) setSyncStatus('Worker yanıt verdi ancak veritabanı hazır değil; migration ve secrets ayarını kontrol et.')
-    }).catch(() => setSyncStatus('Worker bağlantısı kurulamadı; adresi veya internet bağlantısını kontrol et.'))
-    fetch(`${syncApiUrl}/api/reminders/settings`, { headers: { authorization: `Bearer ${syncToken}` } }).then((response) => response.ok ? response.json() : null).then((result) => {
-      const settings = result?.settings
-      if (settings) { setQuietStart(settings.quietStart); setQuietEnd(settings.quietEnd); setReminderWording(settings.wording); setPrivacyMode(settings.privacyMode) }
-    }).catch(() => undefined)
-  }, [settingsOpen, syncApiUrl, syncToken])
-  useEffect(() => {
-    if (!remindersOn || !syncToken) {
-      setReminderSyncState('idle')
-      setReminderSyncError('')
-      return
-    }
-    const controller = new AbortController()
-    const id = window.setTimeout(() => {
-      void (async () => {
-        setReminderSyncState('syncing')
-        setReminderSyncError('')
-        const reminderTasks = tasks.filter((task) => !task.archived && !task.done && !task.inbox && task.reminderEnabled !== false)
-        const currentIds = reminderTasks.map((task) => task.id)
-        const headers = { authorization: `Bearer ${syncToken}` }
-        const removedIds = syncedReminderIdsRef.current.filter((taskId) => !currentIds.includes(taskId))
-        const removed = removedIds.map((taskId) => fetch(`${syncApiUrl}/api/tasks/${encodeURIComponent(String(taskId))}`, { method: 'DELETE', headers, signal: controller.signal }))
-        const requests = reminderTasks.map((task) => {
-          const dueAt = new Date(`${task.date ?? dateKey(new Date())}T${task.time}:00`).getTime()
-          return fetch(`${syncApiUrl}/api/tasks`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ id: String(task.id), title: task.title, category: task.category, dueAt, durationMinutes: task.duration, status: 'pending' }), signal: controller.signal })
-        })
-        const results = await Promise.allSettled([...removed, ...requests])
-        if (controller.signal.aborted) return
-        const syncFailure = getReminderSyncFailure(results)
-        if (syncFailure) {
-          setReminderSyncError(`${syncFailure} Görevler bu cihaza kaydedildi; hatırlatma eşitlemesi tamamlanmadı.`)
-          setReminderSyncState('error')
-          return
-        }
-        syncedReminderIdsRef.current = currentIds
-        writeStored('vf-reminder-task-ids', currentIds)
-        setReminderSyncState('synced')
-      })().catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        setReminderSyncError(error instanceof Error ? error.message : 'Hatırlatma eşitlemesi tamamlanamadı.')
-        setReminderSyncState('error')
-      })
-    }, 500)
-    return () => { window.clearTimeout(id); controller.abort() }
-  }, [tasks, remindersOn, syncToken, syncApiUrl, reminderSyncAttempt])
   useEffect(() => { if (coreStoreReady) void saveCoreRecord('vf-habits', habits).then((ok) => { if (!ok) setStorageWarning(true) }) }, [coreStoreReady, habits])
   useEffect(() => { if (coreStoreReady) void saveCoreRecord('vf-focus-sessions', focusSessions).then((ok) => { if (!ok) setStorageWarning(true) }) }, [coreStoreReady, focusSessions])
   useEffect(() => { if (coreStoreReady) void saveCoreRecord('vf-study-logs', manualStudyLogs).then((ok) => { if (!ok) setStorageWarning(true) }) }, [coreStoreReady, manualStudyLogs])
@@ -530,10 +405,6 @@ function App() {
   const dateLabel = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
   const dateUpper = dateLabel.toLocaleUpperCase('tr-TR')
   const todayKey = dateKey(now)
-  const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-  const isHomeScreenApp = window.matchMedia?.('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
-  const reminderEligibleCount = tasks.filter((task) => !task.archived && !task.done && !task.inbox && task.reminderEnabled !== false).length
-  const reminderMutedCount = tasks.filter((task) => !task.archived && !task.done && !task.inbox && task.reminderEnabled === false).length
   const overdueTasks = tasks.filter((task) => !task.archived && !task.done && new Date(`${task.date ?? todayKey}T${task.time}:00`).getTime() < now.getTime()).sort((a, b) => (a.date ?? todayKey).localeCompare(b.date ?? todayKey) || a.time.localeCompare(b.time))
   const todayTasks = useMemo(() => tasks.filter((task) => !task.archived && !task.inbox && (task.date ?? todayKey) === todayKey), [tasks, todayKey])
   const scheduledNextTask = useMemo(() => todayTasks.filter((task) => !task.done).sort((a, b) => a.time.localeCompare(b.time))[0], [todayTasks])
@@ -958,7 +829,7 @@ function App() {
     const color = quickCaptureTemplate?.color ?? (category === 'Öğrenme' ? 'violet' : 'peach')
     const icon = quickCaptureTemplate?.icon ?? (category === 'Öğrenme' ? 'book' : 'target')
     const taskId = Date.now()
-    const task = { id: taskId, title: draft.title, category, time: draft.time, date: draft.hasDate || draft.hasTime ? draft.date : undefined, inbox: !draft.hasDate && !draft.hasTime, duration: quickCaptureTemplate?.duration ?? 30, done: false, color, icon, priority: quickCaptureTemplate?.priority ?? 'normal', energy: quickCaptureTemplate?.energy ?? 'steady', project: quickCaptureTemplate?.project, checklist: quickCaptureTemplate?.checklist?.map((item) => ({ ...item, id: `${Date.now()}-${item.id}`, done: false })), notes: quickCaptureTemplate?.notes, reminderEnabled: false, createdAt: Date.now() }
+    const task = { id: taskId, title: draft.title, category, time: draft.time, date: draft.hasDate || draft.hasTime ? draft.date : undefined, inbox: !draft.hasDate && !draft.hasTime, duration: quickCaptureTemplate?.duration ?? 30, done: false, color, icon, priority: quickCaptureTemplate?.priority ?? 'normal', energy: quickCaptureTemplate?.energy ?? 'steady', project: quickCaptureTemplate?.project, checklist: quickCaptureTemplate?.checklist?.map((item) => ({ ...item, id: `${Date.now()}-${item.id}`, done: false })), notes: quickCaptureTemplate?.notes, createdAt: Date.now() }
     setTasks((items) => [...items, task])
     recordTaskEvent(task, 'created', undefined, task.date ?? todayKey)
     setQuickCaptureOpen(false)
@@ -980,7 +851,6 @@ function App() {
     setTaskChecklist([])
     setChecklistDraftText('')
     setTaskRepeatRule('none')
-    setTaskReminderEnabled(false)
     setPlannerStep(1)
     setModalOpen(true)
   }
@@ -999,7 +869,6 @@ function App() {
     setTaskChecklist((task.checklist ?? []).map((item) => ({ ...item })))
     setChecklistDraftText('')
     setTaskRepeatRule(task.repeatRule ?? 'none')
-    setTaskReminderEnabled(task.reminderEnabled ?? true)
     setPlannerStep(1)
     setModalOpen(true)
   }
@@ -1198,7 +1067,6 @@ function App() {
     }
     setUndoAction({ kind: 'delete', task })
     recordTaskEvent(task, 'deleted', task.date ?? todayKey)
-    if (remindersOn && syncToken) void fetch(`${syncApiUrl}/api/tasks/${encodeURIComponent(String(task.id))}`, { method: 'DELETE', headers: { authorization: `Bearer ${syncToken}` } }).catch(() => undefined)
     setTasks((items) => items.filter((item) => item.id !== task.id))
     setToast('Görev silindi.')
   }
@@ -1275,7 +1143,6 @@ function App() {
     const deadline = taskDeadline && taskDeadline >= date ? taskDeadline : undefined
     const checklist = taskChecklist.map((item) => ({ ...item, title: item.title.trim().slice(0, 120) })).filter((item) => item.title)
     const repeatRule = taskRepeatRule
-    const reminderEnabled = taskReminderEnabled
     const repeatDayAnchor = repeatRule === 'monthly' ? editingTask?.repeatDayAnchor ?? Number(date.slice(-2)) : undefined
     const color = category === 'Sağlık' ? 'mint' : category === 'Hobiler' ? 'blue' : category === 'Kişisel' || category === 'Ev' ? 'peach' : 'violet'
     const icon = category === 'Öğrenme' || category === 'İş/Okul' ? 'book' : category === 'Sağlık' ? 'flower' : 'target'
@@ -1285,82 +1152,22 @@ function App() {
     }
     if (editingTask) {
       if ((editingTask.date ?? todayKey) !== date) recordTaskEvent(editingTask, 'rescheduled', editingTask.date ?? todayKey, date)
-      setTasks((items) => items.map((item) => item.id === editingTask.id ? { ...item, title, category, time, date, inbox: false, duration, color, icon, priority, energy, notes, project: project || undefined, deadline, checklist, repeatRule, repeatDayAnchor, reminderEnabled } : item))
+      setTasks((items) => items.map((item) => item.id === editingTask.id ? { ...item, title, category, time, date, inbox: false, duration, color, icon, priority, energy, notes, project: project || undefined, deadline, checklist, repeatRule, repeatDayAnchor } : item))
       setToast('Görev güncellendi.')
     } else {
       const id = Date.now()
       const createdAt = Date.now()
-      const newTask: Task = { id, title, category, time, date, inbox: false, duration, done: false, color, icon, priority, energy, notes, project: project || undefined, deadline, checklist, repeatRule, repeatDayAnchor, reminderEnabled, createdAt }
+      const newTask: Task = { id, title, category, time, date, inbox: false, duration, done: false, color, icon, priority, energy, notes, project: project || undefined, deadline, checklist, repeatRule, repeatDayAnchor, createdAt }
       setTasks((items) => [...items, newTask])
       recordTaskEvent(newTask, 'created', undefined, date, createdAt)
       setToast('Görev planına eklendi.')
     }
     closeTaskModal()
   }
-  async function enableTaskReminders() {
-    if (!syncToken) { setSyncStatus('Önce kişisel hesabınla giriş yap.'); return }
-    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) { setSyncStatus('Bu tarayıcı Web Push bildirimlerini desteklemiyor.'); return }
-    try {
-      const permission = await Notification.requestPermission()
-      setNotificationPermission(permission)
-      if (permission !== 'granted') throw new Error(permission === 'denied' ? 'Bildirim izni tarayıcı ayarlarında kapalı. Site izinlerini açıp yeniden dene.' : 'Bildirim izni verilmedi.')
-      const keyResponse = await fetch(`${syncApiUrl}/api/push/public-key`)
-      const keyResult = await keyResponse.json() as { publicKey?: string; error?: string }
-      if (!keyResponse.ok || !keyResult.publicKey) throw new Error(keyResult.error ?? 'Push anahtarı henüz yapılandırılmamış.')
-      const registration = await navigator.serviceWorker.ready
-      const applicationServerKey = fromBase64Url(keyResult.publicKey)
-      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
-      const response = await fetch(`${syncApiUrl}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${syncToken}` }, body: JSON.stringify(subscription.toJSON()) })
-      const result = await response.json() as { error?: string }
-      if (!response.ok) throw new Error(result.error ?? 'Push aboneliği kaydedilemedi.')
-      setRemindersOn(true)
-      setSyncStatus('Hatırlatmalar etkin. Görev saati ve beş dakikalık tekrarlar sunucu tarafından gönderilir; teslimat OS/tarayıcıya bağlıdır.')
-    } catch (error) { setSyncStatus(error instanceof Error ? error.message : 'Hatırlatmalar etkinleştirilemedi.') }
-  }
-  async function testPushNotification() {
-    if (notificationPermission !== 'granted') { setSyncStatus('Test için tarayıcı bildirim izni açık olmalı.'); return }
-    if (!syncToken || !remindersOn) { setSyncStatus('Test bildirimi için önce bu cihazda hatırlatmaları etkinleştir.'); return }
-    try {
-      const response = await fetch(`${syncApiUrl}/api/push/test`, { method: 'POST', headers: { authorization: `Bearer ${syncToken}` } })
-      const result = await response.json() as { sent?: number; failed?: number; expired?: number; error?: string }
-      if (response.status === 401) setSyncToken('')
-      if (!response.ok) throw new Error(result.error ?? `Test bildirimi gönderilemedi (HTTP ${response.status}).`)
-      setSyncStatus(`Test push Worker'a iletildi (${result.sent ?? 0} abonelik). Cihaz teslimatı OS/tarayıcıya bağlıdır.`)
-    } catch (error) { setSyncStatus(error instanceof Error ? error.message : 'Test bildirimi gönderilemedi.') }
-  }
-  async function saveReminderPreferences(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!syncToken) { setSyncStatus('Hatırlatma tercihlerini kaydetmek için Worker oturumu aç.'); return }
-    try {
-      const response = await fetch(`${syncApiUrl}/api/reminders/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${syncToken}` }, body: JSON.stringify({ quietStart, quietEnd, wording: reminderWording, privacyMode }) })
-      const result = await response.json() as { error?: string }
-      if (!response.ok) throw new Error(result.error ?? 'Tercihler kaydedilemedi.')
-      if (remindersOn) setTasks((items) => items.slice())
-      setSyncStatus('Sessiz saat ve gizlilik tercihleri kaydedildi.')
-    } catch (error) { setSyncStatus(error instanceof Error ? error.message : 'Tercihler kaydedilemedi.') }
-  }
-  async function disableTaskReminders() {
-    let serverCleanup = false
-    try {
-      const registration = await navigator.serviceWorker.ready
-      const subscription = await registration.pushManager.getSubscription()
-      if (subscription && syncToken) {
-        const response = await fetch(`${syncApiUrl}/api/push/subscribe`, { method: 'DELETE', headers: { 'content-type': 'application/json', authorization: `Bearer ${syncToken}` }, body: JSON.stringify({ endpoint: subscription.endpoint }) })
-        serverCleanup = response.ok
-      }
-      await subscription?.unsubscribe()
-      setRemindersOn(false)
-      setSyncStatus(serverCleanup ? 'Bu cihazdaki hatırlatmalar kapatıldı. Diğer cihazların abonelikleri etkilenmez.' : 'Bu cihazda kapatıldı; Worker aboneliği temizlenemediyse sonraki push hatasıyla silinebilir.')
-    } catch {
-      try { const registration = await navigator.serviceWorker.ready; await (await registration.pushManager.getSubscription())?.unsubscribe() } catch { /* local permission may already be revoked */ }
-      setRemindersOn(false)
-      setSyncStatus('Bu cihazdaki hatırlatmalar kapatıldı; Worker bağlantısı olmadığı için sunucu temizliği daha sonra yapılabilir.')
-    }
-  }
   async function copyQuickLink(action: string) {
     const url = `${window.location.origin}/?action=${action}`
-    try { await navigator.clipboard.writeText(url); setSyncStatus(`Kısayol bağlantısı kopyalandı: ${url}`) }
-    catch { setSyncStatus(`Kısayol URL’si: ${url}`) }
+    try { await navigator.clipboard.writeText(url); setToast(`Kısayol bağlantısı kopyalandı: ${url}`) }
+    catch { setToast(`Kısayol URL’si: ${url}`) }
   }
   function currentBackup(): BackupData {
     return { format: 'violet-focus-backup-v1', tasks, taskEvents, habits, focusSessions, manualStudyLogs, learningGoals, customCategories, profile: { name: profileName, gamificationEnabled, avatarDataUrl: profileAvatar ?? undefined, avatarTheme: profileAvatarTheme }, settings: { pomodoroKey, availableMinutes, recommendationEnergy } }
@@ -1409,112 +1216,6 @@ function App() {
       setToast(error instanceof Error ? `Önceki yedek açılamadı: ${error.message}` : 'Önceki yedek açılamadı.')
     }
   }
-  async function refreshAccountSession(token = syncToken): Promise<boolean> {
-    if (!token) return false
-    try {
-      const response = await fetch(`${syncApiUrl}/api/auth/refresh`, { method: 'POST', headers: { authorization: `Bearer ${token}` } })
-      const result = await response.json() as { ok?: boolean; token?: string; refreshed?: boolean; error?: string; expiresAt?: number; refreshAt?: number }
-      if (response.status === 401) {
-        setSyncToken('')
-        setAuthGateState('required')
-        setAccountGateMessage('Oturumun sona ermiş. Devam etmek için giriş yap.')
-        return false
-      }
-      if (!response.ok) {
-        setAccountGateMessage(result.error ?? 'Oturum doğrulanamadı. İnternet bağlantısını kontrol et.')
-        return false
-      }
-      if (result.token) setSyncToken(result.token)
-      setAccountGateMessage('')
-      return true
-    } catch {
-      setAccountGateMessage('Şu an çevrimdışısın. Bu cihazdaki planların açıldı; hesap bağlantısı internet gelince yenilenecek.')
-      return false
-    }
-  }
-  async function connectCloudSync(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    try {
-      const base = new URL(syncApiUrl.trim())
-      if (base.protocol !== 'https:') throw new Error('Eşitleme adresi HTTPS olmalı.')
-      setSyncApiUrl(base.origin)
-      const path = accountMode === 'register' ? '/api/auth/register' : accountMode === 'recover' ? '/api/auth/recover' : '/api/auth/login'
-      const payload = accountMode === 'register'
-        ? { email: accountEmail, password: syncPassword, setupKey: accountSetupKey }
-        : accountMode === 'recover'
-          ? { email: accountEmail, recoveryCode: accountRecoveryCodeInput, newPassword: accountNewPassword }
-          : { email: accountEmail, password: syncPassword }
-      const response = await fetch(`${base.origin}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-      const result = await response.json() as { token?: string; email?: string; recoveryCode?: string; error?: string }
-      if (!response.ok || !result.token) throw new Error(result.error ?? 'Hesap bağlantısı kurulamadı.')
-      setSyncToken(result.token)
-      setAuthGateState('ready')
-      setAccountGateMessage('')
-      setAccountEmail(result.email ?? accountEmail.trim())
-      setSyncPassword('')
-      setAccountSetupKey('')
-      setAccountRecoveryCodeInput('')
-      setAccountNewPassword('')
-      setSyncStatus(result.recoveryCode ? 'Hesap hazır. Kurtarma kodunu şimdi güvenli bir yere kaydet.' : 'Hesap oturumu açıldı. Planlar eşitleme onayın olmadan gönderilmez.')
-      if (result.recoveryCode) { setPendingRecoveryCode(result.recoveryCode); setRecoveryCodeSaved(false) }
-      setAccountMode('login')
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Hesap bağlantısı kurulamadı.'
-      setSyncStatus(message)
-      setAccountGateMessage(message)
-    }
-  }
-  async function copyAccountRecoveryCode() {
-    if (!pendingRecoveryCode) return
-    try { await navigator.clipboard.writeText(pendingRecoveryCode); setSyncStatus('Kurtarma kodu kopyalandı. Güvenli bir yere kaydet.') }
-    catch { setSyncStatus('Kopyalama desteklenmiyor; kodu elle güvenli bir yere kaydet.') }
-  }
-  function downloadAccountRecoveryCode() {
-    if (!pendingRecoveryCode) return
-    const blob = new Blob([`Violet Focus kurtarma kodu\n\n${pendingRecoveryCode}\n\nBu kodu gizli ve güvenli bir yerde sakla. Parolanı sıfırlayınca tek kullanımlık yeni bir kod verilir.\n`], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = 'violet-focus-kurtarma-kodu.txt'
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-  async function uploadEncryptedSync() {
-    if (!syncToken || syncPassphrase.length < 12) { setSyncStatus('Eşitleme parolası en az 12 karakter olmalı.'); return }
-    if (!window.confirm('Bu cihazdaki görev, alışkanlık, öğrenme ve odak verilerini şifreleyip buluttaki yedeğin yerine koyacaksın. Devam edilsin mi?')) return
-    try {
-      const salt = crypto.getRandomValues(new Uint8Array(16))
-      const iv = crypto.getRandomValues(new Uint8Array(12))
-      const key = await deriveSyncKey(syncPassphrase, salt)
-      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(currentBackup())))
-      const response = await fetch(`${syncApiUrl}/api/sync`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${syncToken}` }, body: JSON.stringify({ salt: toBase64Url(salt), iv: toBase64Url(iv), ciphertext: toBase64Url(new Uint8Array(ciphertext)) }) })
-      const result = await response.json() as { error?: string }
-      if (!response.ok) throw new Error(result.error ?? 'Buluta gönderilemedi.')
-      setSyncStatus('Şifreli yedek buluta gönderildi.')
-    } catch (error) { setSyncStatus(error instanceof Error ? error.message : 'Eşitleme başarısız oldu.') }
-  }
-  async function downloadEncryptedSync() {
-    if (!syncToken || syncPassphrase.length < 12) { setSyncStatus('Eşitleme parolası en az 12 karakter olmalı.'); return }
-    try {
-      const response = await fetch(`${syncApiUrl}/api/sync`, { headers: { authorization: `Bearer ${syncToken}` } })
-      const result = await response.json() as { vault: EncryptedVault | null; error?: string }
-      if (!response.ok) throw new Error(result.error ?? 'Bulut yedeği alınamadı.')
-      if (!result.vault) { setSyncStatus('Bulutta henüz yedek yok.'); return }
-      const key = await deriveSyncKey(syncPassphrase, fromBase64Url(result.vault.salt))
-      const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(result.vault.iv) }, key, fromBase64Url(result.vault.ciphertext))
-      const backup = parseBackup(JSON.parse(new TextDecoder().decode(plaintext))) as BackupData
-      if (!window.confirm('Bu şifreli yedek mevcut bu-cihaz verilerinin yerini alacak. Devam edilsin mi?')) return
-      await restoreBackupData(backup)
-      setSyncStatus('Şifreli yedek bu cihaza geri yüklendi.')
-    } catch (error) { setSyncStatus(error instanceof Error ? `Açılamadı: ${error.message}` : 'Bulut yedeği açılamadı.') }
-  }
-  function disconnectCloudSync() {
-    setSyncToken('')
-    setAuthGateState('required')
-    setAccountGateMessage('Oturum kapatıldı. Devam etmek için yeniden giriş yap.')
-    setSyncPassphrase('')
-    setSyncStatus('Bu cihaz bulut oturumundan çıkarıldı; sunucudaki şifreli yedek korunuyor.')
-  }
   function exportBackup() {
     const backup = { format: 'violet-focus-backup-v1', exportedAt: new Date().toISOString(), tasks, taskEvents, habits, focusSessions, manualStudyLogs, learningGoals, customCategories, profile: { name: profileName, gamificationEnabled, avatarDataUrl: profileAvatar ?? undefined, avatarTheme: profileAvatarTheme }, settings: { pomodoroKey, availableMinutes, recommendationEnergy } }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
@@ -1544,17 +1245,9 @@ function App() {
 
   return (
     <>
-    {(authGateState !== 'ready' || !coreStoreReady) && <main className="account-gate"><div className="account-gate-card"><div className="account-gate-brand"><span className="brand-mark"><Sparkles size={19} /></span><span><b>violet<span>focus</span></b><small>GÜNÜNÜN RİTMİ</small></span></div>{authGateState === 'checking' || !coreStoreReady ? <div className="account-gate-loading"><span className="account-gate-spinner" /><h1>Çalışma alanın açılıyor</h1><p>Oturumun ve bu cihazdaki kayıtların yükleniyor.</p></div> : <><div className="account-gate-intro"><span className="section-kicker">KİŞİSEL ÇALIŞMA ALANIN</span><h1>{accountMode === 'register' ? 'Önce hesabını oluşturalım.' : accountMode === 'recover' ? 'Hesabına yeniden eriş.' : 'Tekrar hoş geldin.'}</h1><p>{accountMode === 'register' ? 'Kayıt veya giriş yapmadan çalışma alanı açılmaz. Planların bu cihazda kalır; bulut eşitleme ayrıca ve yalnızca sen başlatınca yapılır.' : 'Giriş yaptıktan sonra bu cihazdaki çalışma alanına devam edebilirsin.'}</p></div><form className="account-gate-form" onSubmit={connectCloudSync}>
-      <label htmlFor="gate-api-url">Worker API adresi<input id="gate-api-url" type="url" value={syncApiUrl} onChange={(event) => setSyncApiUrl(event.target.value)} required placeholder="https://…workers.dev" autoCapitalize="none" autoCorrect="off" /></label>
-      <p className="account-auth-note">Giriş parolan, burada yazdığın HTTPS Worker adresine gönderilir. Yalnızca senin yönettiğin veya güvendiğin sunucu adresini kullan.</p>
-      <label htmlFor="gate-account-email">E-posta<input id="gate-account-email" type="email" autoComplete="email" maxLength={254} value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required placeholder="ornek@email.com" /></label>
-      {accountMode === 'recover' ? <><label htmlFor="gate-recovery-code">Kurtarma kodu<input id="gate-recovery-code" autoComplete="off" value={accountRecoveryCodeInput} onChange={(event) => setAccountRecoveryCodeInput(event.target.value)} required /></label><label htmlFor="gate-new-password">Yeni parola <small>En az 12 karakter</small><input id="gate-new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={accountNewPassword} onChange={(event) => setAccountNewPassword(event.target.value)} required /></label></> : <><label htmlFor="gate-password">{accountMode === 'register' ? 'Hesap parolası' : 'Parola'}{accountMode === 'register' && <small>En az 12 karakter</small>}<input id="gate-password" type="password" autoComplete={accountMode === 'register' ? 'new-password' : 'current-password'} minLength={accountMode === 'register' ? 12 : undefined} maxLength={128} value={syncPassword} onChange={(event) => setSyncPassword(event.target.value)} required /></label>{accountMode === 'register' && <label htmlFor="gate-setup-key">İlk hesap kurulum anahtarı <small>Worker sahibi tarafından güvenli şekilde paylaşılır.</small><input id="gate-setup-key" type="password" autoComplete="off" value={accountSetupKey} onChange={(event) => setAccountSetupKey(event.target.value)} required /></label>}</>}
-      <button type="submit" className="start-button account-gate-submit">{accountMode === 'recover' ? 'Kurtarma koduyla devam et' : accountMode === 'register' ? 'Hesabımı oluştur' : 'Giriş yap'}</button>
-      <div className="account-gate-links">{accountMode === 'register' ? <button type="button" onClick={() => setAccountMode('login')}>Hesabım var, giriş yap</button> : accountMode === 'login' ? <button type="button" onClick={() => setAccountMode('register')}>İlk hesabımı oluştur</button> : null}<button type="button" onClick={() => setAccountMode(accountMode === 'recover' ? 'login' : 'recover')}>{accountMode === 'recover' ? 'Girişe dön' : 'Kurtarma kodu kullan'}</button></div>
-    </form>{accountGateMessage && <div className="account-gate-message" role="status">{accountGateMessage}</div>}<p className="account-gate-foot"><ShieldCheck size={14} /> E-posta doğrulama e-postası gönderilmez. Oturum yaklaşık ayda bir yenilenir; 35 gün boyunca hiç bağlanamazsa yeniden giriş istenir.</p></>}</div></main>}
-    {authGateState === 'ready' && coreStoreReady && <div className="app-shell theme-sage">
+    {!coreStoreReady && <main className="account-gate"><div className="account-gate-card"><div className="account-gate-loading"><span className="account-gate-spinner" /><h1>Çalışma alanın açılıyor</h1><p>Bu cihazdaki yerel kayıtların yükleniyor.</p></div></div></main>}
+    {coreStoreReady && <div className="app-shell theme-sage">
       {storageWarning && <div className="storage-warning" role="alert"><span>Tarayıcı depolamasına yazılamadı. Veri kaybını önlemek için yedek indir.</span><button type="button" onClick={exportBackup}>Yedek indir</button><button type="button" onClick={() => setStorageWarning(false)} aria-label="Uyarıyı kapat"><X size={14} /></button></div>}
-      {accountGateMessage && <div className="account-session-notice" role="status"><span>{accountGateMessage}</span><button type="button" onClick={() => setAccountGateMessage('')} aria-label="Mesajı kapat"><X size={15} /></button></div>}
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup"><div className="brand-mark"><Sparkles size={19} strokeWidth={2.2} /></div><div><strong>violet<span>focus</span></strong><small>GÜNÜNÜN RİTMİ</small></div><button className="icon-button sidebar-close" onClick={() => setMobileMenu(false)} aria-label="Menüyü kapat"><X size={18} /></button></div>
         <button className="profile-switch" onClick={openProfileEditor} aria-label="Profilini düzenle"><div className={`avatar avatar-tone-${profileAvatarTheme}`}>{profileAvatar ? <img src={profileAvatar} alt="" /> : profileInitial}</div><span><b>{profileName}</b><small>Kişisel çalışma alanı · Profili düzenle</small></span><ChevronDown size={16} /></button>
@@ -1576,7 +1269,7 @@ function App() {
         <header className="topbar">
           <button className="icon-button mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="breadcrumbs"><span>Alanım</span><ChevronRight size={14} /><b>{activeTab}</b></div>
-          <div className="top-actions"><div className="date-chip"><CalendarDays size={15} /><span>{dateLabel}</span></div><button className="icon-button search-btn" onClick={() => { setSearchOpen(true); setSearchQuery(''); setShowArchived(false) }} aria-label="Görevlerde ara"><Search size={18} /></button><button className={`icon-button notification-btn ${remindersOn ? 'permission-granted' : ''}`} onClick={() => setSettingsOpen(true)} aria-label="Hatırlatma ayarlarını aç" title={remindersOn ? 'Hatırlatmalar etkin' : 'Hatırlatmalar kapalı'}><Bell size={18} /><i /></button><button type="button" className={`top-avatar avatar-tone-${profileAvatarTheme}`} onClick={openProfileEditor} aria-label="Profili düzenle">{profileAvatar ? <img src={profileAvatar} alt="" /> : profileInitial}</button></div>
+          <div className="top-actions"><div className="date-chip"><CalendarDays size={15} /><span>{dateLabel}</span></div><button className="icon-button search-btn" onClick={() => { setSearchOpen(true); setSearchQuery(''); setShowArchived(false) }} aria-label="Görevlerde ara"><Search size={18} /></button><button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Ayarları aç" title="Ayarlar"><Settings2 size={18} /></button><button type="button" className={`top-avatar avatar-tone-${profileAvatarTheme}`} onClick={openProfileEditor} aria-label="Profili düzenle">{profileAvatar ? <img src={profileAvatar} alt="" /> : profileInitial}</button></div>
         </header>
         {hasExampleData && <div className="example-data-banner"><span className="example-badge"><Sparkles size={14} /></span><p><b>Başlangıç örnek verileri</b><span> Görev ve alışkanlık örnekleri analizlere dahil. Dilediğinde kaldırabilirsin.</span></p><button onClick={removeExampleData}>Örnekleri kaldır</button></div>}
 
@@ -1677,14 +1370,13 @@ function App() {
       {profileOpen && <div className="modal-backdrop profile-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileOpen(false) }}><form className="task-modal profile-modal profile-editor-modal" onSubmit={saveProfile} role="dialog" aria-modal="true" aria-labelledby="profile-title"><header className="profile-editor-header"><div><span className="section-kicker">KİŞİSEL ALANIN</span><h2 id="profile-title">Profilini özelleştir</h2><p>Görünüşünü ve ilerleme tercihlerini düzenle.</p></div><button type="button" className="icon-button" onClick={() => setProfileOpen(false)} aria-label="Kapat"><X size={19} /></button></header><section className="profile-identity-card"><div className={`profile-editor-avatar avatar-tone-${profileAvatarThemeDraft}`}>{profileAvatarDraft ? <img src={profileAvatarDraft} alt="Profil fotoğrafı önizlemesi" /> : profileNameDraft.trim().slice(0, 1).toLocaleUpperCase('tr-TR') || 'V'}<span className="profile-avatar-sparkle"><Sparkles size={13} /></span></div><div className="profile-identity-copy"><span className="section-kicker">VIOLET FOCUS ÜYESİ</span><h3>{profileNameDraft.trim() || 'Görünen adın'}</h3><p>Bu cihazdaki kişisel çalışma alanın</p><input ref={profileImageInputRef} className="visually-hidden-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProfileImageChange} /><div className="profile-photo-actions"><button type="button" className="profile-photo-button" onClick={() => profileImageInputRef.current?.click()}><Upload size={14} /> Fotoğraf seç</button>{profileAvatarDraft && <button type="button" className="profile-remove-photo" onClick={() => setProfileAvatarDraft(null)}>Kaldır</button>}</div><small className="profile-photo-help">JPG, PNG veya WebP · 8 MB’a kadar</small></div></section><section className="profile-editor-section"><div className="profile-section-heading"><span className="section-kicker">GÖRÜNÜŞ</span><small>Fotoğrafın yoksa baş harfin kullanılır.</small></div><div className="profile-color-row" role="group" aria-label="Profil rengi">{[{ key: 'lavender', label: 'Lavanta' }, { key: 'violet', label: 'Menekşe' }, { key: 'rose', label: 'Gül kurusu' }, { key: 'sky', label: 'Gökyüzü' }].map((tone) => <button type="button" key={tone.key} className={`profile-color-option tone-${tone.key} ${profileAvatarThemeDraft === tone.key ? 'selected' : ''}`} aria-label={`${tone.label} profil rengi`} aria-pressed={profileAvatarThemeDraft === tone.key} onClick={() => setProfileAvatarThemeDraft(tone.key as 'lavender' | 'violet' | 'rose' | 'sky')}><i /><span>{tone.label}</span>{profileAvatarThemeDraft === tone.key && <Check size={13} />}</button>)}</div></section><section className="profile-editor-section"><div className="profile-section-heading"><span className="section-kicker">KİMLİK</span><small>Uygulamada görünecek adın</small></div><label htmlFor="profile-name">Görünen ad</label><input id="profile-name" maxLength={32} value={profileNameDraft} onChange={(event) => setProfileNameDraft(event.target.value)} required /></section><section className="profile-progress-section"><label className="profile-gamification-toggle"><input type="checkbox" checked={profileGamificationDraft} onChange={(event) => setProfileGamificationDraft(event.target.checked)} /><span><b>İsteğe bağlı XP ve seviye ilerlemesi</b><small>Yalnızca kaydedilmiş etkinliklerden hesaplanır. Seri baskısı veya kaçırılan gün cezası yok.</small></span></label><label className="profile-gamification-toggle task-streak-toggle"><input type="checkbox" checked={taskStreakDraft} onChange={(event) => setTaskStreakDraft(event.target.checked)} /><span><b>İsteğe bağlı görev tamamlama serisi</b><small>Bir takvim gününde en az bir görevi tamamlamak sayılır; yalnızca uygulamaya girmek yetmez. Günlük cezalı bildirim yok, bu cihazda hesaplanır.</small></span></label>{profileGamificationDraft ? <div className="profile-level-preview"><span className="profile-level-icon"><Sparkles size={17} /></span><div><b>Seviye {profileLevel} <i>·</i> {totalXp} XP</b><span>Bir sonraki seviyeye {100 - levelXp} XP</span><div className="profile-level-track"><i style={{ width: `${levelXp}%` }} /></div></div></div> : <p className="profile-private-note"><ShieldCheck size={14} /> Profil bilgilerin bu cihazda saklanır; fotoğraf buluta yalnızca sen şifreli yedeklemeyi başlatırsan eklenir.</p>}</section><footer className="profile-editor-actions"><button type="button" className="planner-back" onClick={() => setProfileOpen(false)}>Vazgeç</button><button type="submit" className="start-button"><Check size={15} /> Profili kaydet</button></footer></form></div>}
       {suggestionOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSuggestionOpen(false) }}><section className="task-modal suggestion-modal" role="dialog" aria-modal="true" aria-labelledby="suggestion-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Sparkles size={18} /></span><div><span className="section-kicker">TAKVİM ÖNERİSİ</span><h2 id="suggestion-title">Uygun boşluklar</h2><p>{selectedCalendarLabel} için süre ve efor tercihine göre.</p></div></div><button type="button" className="icon-button" onClick={() => setSuggestionOpen(false)} aria-label="Kapat"><X size={19} /></button></div>{taskSuggestions.length ? <><div className="suggestion-list">{taskSuggestions.map((suggestion) => { const task = tasks.find((item) => item.id === suggestion.taskId); return task ? <button type="button" className="suggestion-option" key={task.id} onClick={() => choosePlanSuggestion(suggestion)}><span className="suggestion-time">{suggestion.time}</span><span className="suggestion-option-copy"><b>{task.title}</b><small>{task.duration} dk · {task.category} · {suggestion.reason} · şu an {task.date ?? todayKey} {task.time}</small></span><ArrowRight size={16} /></button> : null })}</div><p className="analysis-detail-note">Seçmek planı hemen değiştirmez. Önce taşıma önizlemesini görür, son kararı sen verirsin.</p></> : <div className="suggestion-empty">Bu günün boşluklarında süre ve efor tercihine uyan taşınabilir görev bulunamadı. Takvim planı değişmedi.</div>}</section></div>}
       {analysisDetailOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAnalysisDetailOpen(false) }}><section className="task-modal analysis-detail-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-detail-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><LayoutGrid size={18} /></span><div><span className="section-kicker">{analysisPeriod === 'week' ? 'BU HAFTA' : analysisPeriod === 'month' ? 'BU AY' : 'SON 4 HAFTA'}</span><h2 id="analysis-detail-title">Analiz ayrıntıları</h2><p>Plan, zamanlayıcı kaydı, öğrenme ve alışkanlık işaretleri ayrı gösterilir.</p></div></div><button type="button" className="icon-button" onClick={() => setAnalysisDetailOpen(false)} aria-label="Kapat"><X size={19} /></button></div><span className="section-kicker">TAMAMLANAN GÖREVLER · {completedInPeriodTasks.length}</span><label className="analysis-history-search"><Search size={15} /><input type="search" aria-label="Tamamlanan görevlerde ara" value={historyQuery} onChange={(event) => { setHistoryQuery(event.target.value); setHistoryLimit(30) }} placeholder="Görev veya kategori ara" /></label><div className="analysis-detail-list completed-task-history">{[...historyMatches].sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)).slice(0, historyLimit).map((task) => <div className="analysis-detail-row" key={task.id}><span>{task.title}<small>{task.category} · {task.completedAt ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(new Date(task.completedAt)) : task.date ?? todayKey}</small></span>{task.isDeletedSnapshot ? <small className="history-deleted-label">Silinmiş kayıt</small> : <button type="button" onClick={() => reopenTask(task)}>Yeniden aç</button>}</div>)}{!historyMatches.length && <p className="empty-data-note">{completedInPeriodTasks.length ? 'Aramana uygun görev bulunamadı.' : 'Bu dönemde tamamlanan görev yok.'}</p>}</div>{historyMatches.length > historyLimit && <button type="button" className="history-load-more" onClick={() => setHistoryLimit((limit) => limit + 30)}>30 görev daha göster</button>}<span className="section-kicker">GÖREV GEÇMİŞİ · {rangeTaskEvents.length} hareket</span><div className="analysis-detail-list completed-task-history">{[...rangeTaskEvents].sort((a, b) => b.occurredAt - a.occurredAt).slice(0, 50).map((event) => <div className="analysis-detail-row" key={event.id}><span>{event.title}<small>{({ created: 'Eklendi', rescheduled: `Plan değişti${event.fromDate && event.toDate ? ` · ${event.fromDate} → ${event.toDate}` : ''}`, completed: 'Tamamlandı', reopened: 'Yeniden açıldı', archived: 'Arşivlendi', deleted: 'Silindi', restored: 'Geri yüklendi' })[event.type]} · {new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(event.occurredAt))}</small></span></div>)}{!rangeTaskEvents.length && <p className="empty-data-note">Bu dönemde görev hareketi kaydedilmedi.</p>}</div><span className="section-kicker">PLAN / ZAMANLAYICI</span><div className="analysis-detail-list">{rangeChartItems.map((item) => <div className="analysis-detail-row" key={item.label}><span>{item.label}</span><b>{item.planned} dk plan · {Math.floor(item.focus / 60)} dk timer</b></div>)}</div><div className="analysis-detail-note">Planlanan görev süresi ile gerçek odak süresi aynı ölçüm değildir. Timer kaydı yalnızca tamamlanan zamanlayıcı oturumlarından gelir.</div><span className="section-kicker">KATEGORİLERE GÖRE TIMER</span><div className="analysis-detail-list">{rangeCategoryTotals.length ? rangeCategoryTotals.map((item) => <div className="analysis-detail-row" key={item.category}><span><i style={{ background: categoryPalette[item.category] ?? '#a89aba' }} />{item.category}</span><b>{formatDuration(item.seconds)}</b></div>) : <p className="empty-data-note">Bu dönemde timer oturumu kaydı yok.</p>}</div><span className="section-kicker">ÖĞRENME KAYDI</span><div className="analysis-detail-list"><div className="analysis-detail-row"><span>Öğrenme kategorisi · timer</span><b>{formatDuration(rangeLearningTimerSeconds)}</b></div><div className="analysis-detail-row"><span>Manuel çalışma kaydı</span><b>{rangeManualLearningMinutes} dk</b></div></div><div className="analysis-detail-list">{rangeStudyChartItems.map((item) => <div className="analysis-detail-row" key={item.label}><span>{item.label} · öğrenme toplamı</span><b>{Math.floor(item.seconds / 60)} dk</b></div>)}</div><div className="analysis-detail-note">Manuel öğrenme süresi, timer oturumlarından ayrı tutulur. Hedef adımları da öğrenme hedeflerinde ayrıca izlenir.</div><span className="section-kicker">ALIŞKANLIK İŞARETLERİ</span><div className="analysis-detail-list">{habits.length ? habits.map((habit) => <div className="analysis-detail-row" key={habit.id}><span>{habit.name}</span><b>{(habit.checkDates ?? []).filter((date) => rangeKeys.includes(date)).length} işaret</b></div>) : <p className="empty-data-note">Alışkanlık kaydı bulunmuyor.</p>}</div><div className="analysis-detail-note">Alışkanlıkların sıklığı kişiye özeldir; burada yalnızca bu dönemdeki işaret sayısı gösterilir. Az veri olduğunda trend çıkarımı yapılmaz.</div></section></div>}
-      {settingsOpen && <div className="modal-backdrop search-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false) }}><section className="task-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Settings2 size={18} /></span><div><span className="section-kicker">KONTROL SENDE</span><h2 id="settings-title">Ayarlar</h2><p>Eşitleme, hatırlatmalar ve kısa yollar.</p></div></div><button type="button" className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="Ayarları kapat"><X size={19} /></button></div><section className="settings-section"><span className="section-kicker">ŞİFRELİ BULUT EŞİTLEME</span><h3>Yalnızca sen başlatınca aktarılır</h3><p className="settings-copy">Eşitleme parolan cihazında AES-GCM şifrelemesi için kullanılır ve sunucuya gönderilmez. Worker yalnızca şifreli içerik saklar. İlk gönderme ve bu cihaza geri yükleme ayrıca onay ister.</p>{!syncToken ? <div className="account-auth-panel"><div className="account-auth-tabs" role="group" aria-label="Hesap işlemi"><button type="button" className={accountMode !== 'recover' ? 'selected' : ''} aria-pressed={accountMode !== 'recover'} onClick={() => setAccountMode('login')}>Giriş / kayıt</button><button type="button" className={accountMode === 'recover' ? 'selected' : ''} aria-pressed={accountMode === 'recover'} onClick={() => setAccountMode('recover')}>Kodu kullan</button></div><form className="settings-connect-form" onSubmit={connectCloudSync}><label>Worker API adresi<input type="url" value={syncApiUrl} onChange={(event) => setSyncApiUrl(event.target.value)} required placeholder="https://…workers.dev" /></label><p className="account-auth-note">Parolan bu HTTPS Worker adresine gönderilir; yalnızca güvendiğin sunucuyu kullan. Oturum belirteci bu cihazın tarayıcı depolamasında kalır; ortak cihazda oturumu kapat.</p><p className="account-auth-note">E-posta yalnızca giriş adıdır; e-posta gönderilmez. Planların bu cihazda kalır ve buluta yalnızca sen şifreli eşitlemeyi başlatınca gider.</p><label htmlFor="account-email">E-posta<input id="account-email" type="email" autoComplete="email" maxLength={254} value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required placeholder="ornek@email.com" /></label>{accountMode === 'recover' ? <><label htmlFor="account-recovery-code">Kurtarma kodu<input id="account-recovery-code" autoComplete="off" value={accountRecoveryCodeInput} onChange={(event) => setAccountRecoveryCodeInput(event.target.value)} required /></label><label htmlFor="account-new-password">Yeni parola <small>En az 12 karakter</small><input id="account-new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={accountNewPassword} onChange={(event) => setAccountNewPassword(event.target.value)} required /></label></> : <><label htmlFor="account-password">{accountMode === 'register' ? 'Hesap parolası' : 'Parola'}{accountMode === 'register' && <small>En az 12 karakter</small>}<input id="account-password" type="password" autoComplete={accountMode === 'register' ? 'new-password' : 'current-password'} minLength={accountMode === 'register' ? 12 : undefined} maxLength={128} value={syncPassword} onChange={(event) => setSyncPassword(event.target.value)} required /></label>{accountMode === 'register' && <label htmlFor="account-setup-key">İlk hesap kurulum anahtarı <small>Worker’daki APP_PASSWORD. Yalnızca ilk hesapta istenir.</small><input id="account-setup-key" type="password" autoComplete="off" value={accountSetupKey} onChange={(event) => setAccountSetupKey(event.target.value)} required /></label>}</>}<button type="submit" className="secondary-action-button">{accountMode === 'recover' ? 'Kurtarma koduyla parolayı yenile' : accountMode === 'register' ? 'Kişisel hesabı oluştur' : 'Giriş yap'}</button>{accountMode === 'login' ? <button type="button" className="account-auth-link" onClick={() => setAccountMode('register')}>İlk hesabını oluştur</button> : accountMode === 'register' ? <button type="button" className="account-auth-link" onClick={() => setAccountMode('login')}>Hesabın var mı? Giriş yap</button> : <button type="button" className="account-auth-link" onClick={() => setAccountMode('login')}>Girişe dön</button>}</form></div> : <div className="settings-connect-form"><div className="connection-state"><span className="status-pip" /> Kişisel hesap oturumu açık · veri aktarımı başlamadı</div><label>Eşitleme parolası <small>12+ karakter; diğer cihazlarda da aynı parolayı kullan. Uygulama saklamaz.</small><input type="password" minLength={12} value={syncPassphrase} onChange={(event) => setSyncPassphrase(event.target.value)} autoComplete="new-password" /></label><div className="settings-button-row"><button type="button" className="secondary-action-button" onClick={uploadEncryptedSync}><ArrowDownToLine size={15} /> Şifrele ve buluta gönder</button><button type="button" className="secondary-action-button" onClick={downloadEncryptedSync}><Upload size={15} /> Şifreli yedeği indir</button></div><button type="button" className="plain-settings-button" onClick={disconnectCloudSync}>Oturumu kapat</button></div>}</section><section className="settings-section"><span className="section-kicker">GÖREV HATIRLATMALARI</span><h3>{remindersOn ? 'Hatırlatmalar açık' : 'Hatırlatmalar kapalı'}</h3><p className="settings-copy">Worker görev saatinde ve ardından her 5 dakikada bir gönderim dener. Desteklenen cihazlarda bildirimden tamamlayabilir veya 10 dakika erteleyebilirsin; bildirime dokunup uygulamada düzenleyebilir ya da arşivleyebilirsin. Sessiz saatlerde gönderim bekletilir. Yalnızca hatırlatmaya uygun planlı görevler Worker'a eşitlenir. Gizlilik açıkken başlık ve kategori genellenir; tamamlanan veya arşivlenen kayıtlar eylem anında silinir, eski terminal kayıtlar periyodik temizlenir. Eşitleme çevrimdışıyken gecikebilir. İzin, internet, tarayıcı ve işletim sistemi teslimatı etkiler; kesin teslimat garantisi yoktur.</p><div className={`notification-health permission-${notificationPermission}`} role="status"><i />{notificationPermission === 'unsupported' ? 'Bu tarayıcı Web Push bildirimlerini desteklemiyor.' : notificationPermission === 'denied' ? 'Bildirim izni kapalı. Tarayıcı veya iOS ayarlarından açman gerekir.' : notificationPermission === 'default' ? (isIOSDevice && !isHomeScreenApp ? 'iPhone/iPad’de Push için siteyi Ana Ekran’a ekleyip simgesinden aç; ardından bu düğmeyle izin ver. iOS 16.4 veya sonrası gerekir.' : 'Bildirim izni henüz verilmedi; yalnızca sen etkinleştir düğmesine bastığında izin istenir.') : remindersOn ? 'İzin verildi · bu cihaz push aboneliği açık.' : 'İzin verildi · bu cihazda push aboneliği kapalı.'}</div><div className="notification-diagnostics" role="status"><b>{reminderEligibleCount} görev hatırlatmaya uygun · {reminderMutedCount} görev sessizde</b><span>{!remindersOn ? 'Genel hatırlatmalar kapalı.' : notificationPermission !== 'granted' ? 'Cihaz bildirimi izni açık değil.' : !syncToken ? 'Kişisel hesap bağlantısı gerekli.' : reminderSyncState === 'error' ? 'Son eşitleme başarısız; aşağıdan yeniden dene.' : reminderSyncState === 'syncing' ? 'Hatırlatmalar eşitleniyor…' : 'Görev seçimi ve cihaz izni birlikte geçerli olmalı.'}</span></div>{!remindersOn && <p className="settings-copy notification-consent-context">Hatırlatmaları yalnızca sen etkinleştirince açarız. Devam ettiğinde tarayıcı/iOS bildirim iznini soracak; izin verilmeden bu cihaza bildirim gönderilmez.</p>}<div className="settings-connect-form"><div className="form-row"><div><label htmlFor="quiet-start">Sessiz saat başlangıcı</label><input id="quiet-start" type="time" value={quietStart} onChange={(event) => setQuietStart(event.target.value)} /></div><div><label htmlFor="quiet-end">Sessiz saat bitişi</label><input id="quiet-end" type="time" value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} /></div></div><label>Bildirim metni<select value={reminderWording} onChange={(event) => setReminderWording(event.target.value as 'brief' | 'task')}><option value="brief">Kısa: “Görev zamanı.”</option><option value="task">Görev başlığını göster</option></select></label><label className="settings-check"><input type="checkbox" checked={privacyMode} onChange={(event) => setPrivacyMode(event.target.checked)} /><span>Kilit ekranında görev başlığını gizle</span></label><div className="settings-button-row"><button type="button" className="secondary-action-button" disabled={!syncToken} onClick={() => { const form = document.getElementById('reminder-save-proxy') as HTMLFormElement | null; form?.requestSubmit() }}>Tercihleri kaydet</button>{remindersOn ? <><button type="button" className="secondary-action-button" disabled={notificationPermission !== 'granted'} onClick={testPushNotification}>Test bildirimi gönder</button><button type="button" className="plain-settings-button" onClick={disableTaskReminders}>Bu cihazda kapat</button></> : <button type="button" className="add-task-button" disabled={!syncToken || notificationPermission === 'unsupported'} onClick={enableTaskReminders}><Bell size={15} /> Hatırlatmaları etkinleştir</button>}</div>{remindersOn && <div className={`reminder-sync-status sync-${reminderSyncState}`} role="status"><span>{reminderSyncState === 'syncing' ? 'Görev hatırlatmaları eşitleniyor…' : reminderSyncState === 'synced' ? 'Görev hatırlatmaları Worker ile eşitlendi.' : reminderSyncState === 'error' ? reminderSyncError : syncToken ? 'Eşitleme bekliyor.' : 'Worker oturumu kapalı; görev değişiklikleri eşitlenmiyor.'}</span>{reminderSyncState === 'error' && <button type="button" onClick={() => setReminderSyncAttempt((attempt) => attempt + 1)}>Yeniden dene</button>}</div>}<form id="reminder-save-proxy" onSubmit={saveReminderPreferences} /></div></section><section className="settings-section"><span className="section-kicker">ÖZEL KATEGORİLER</span><h3>Kategorilerin</h3><p className="settings-copy">Yeni kategoriyi görev planlarken de ekleyebilirsin.</p><div className="settings-category-list">{availableCategories.map((category) => <span key={category.label}>{category.label}{customCategories.includes(category.label) && <button type="button" aria-label={`${category.label} kategorisini kaldır`} onClick={() => { if (tasks.some((task) => task.category === category.label)) { setToast('Bu kategori görevlerde kullanılıyor; önce görevlerini başka kategoriye taşı.'); return } setCustomCategories((items) => items.filter((item) => item !== category.label)) }}>×</button>}</span>)}</div></section><section className="settings-section"><span className="section-kicker">KESTİRMELER</span><h3>Hızlı açılışlar</h3><p className="settings-copy">Manifest kısayolları desteklenen kurulumlarda görünür. iOS Kestirmeler’de “URL’yi aç” eylemine aşağıdaki bağlantıyı ekle. iOS PWA’larında yerel ana ekran widget’ı web uygulamasıyla sunulamıyor.</p><div className="settings-button-row"><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('add-task')}>Görev ekle URL’si</button><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('calendar')}>Takvim URL’si</button><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('start-focus')}>Odak URL’si</button></div></section>{syncStatus && <div className="sync-status" role="status">{syncStatus}</div>}</section></div>}
-      {pendingRecoveryCode && <div className="modal-backdrop account-recovery-backdrop"><section className="task-modal account-recovery-modal" role="dialog" aria-modal="true" aria-labelledby="recovery-title"><div className="recovery-icon"><ShieldCheck size={21} /></div><span className="section-kicker">BİR KERE GÖSTERİLİR</span><h2 id="recovery-title">Kurtarma kodun</h2><p>Bu kodu parola unutulursa kullanırsın. E-postayla gönderilmez ve uygulamada saklanmaz. Güvenli bir yere kaydet.</p><code>{pendingRecoveryCode}</code><div className="recovery-actions"><button type="button" className="secondary-action-button recovery-copy-button" onClick={copyAccountRecoveryCode}>Kodu kopyala</button><button type="button" className="secondary-action-button recovery-copy-button" onClick={downloadAccountRecoveryCode}>Kodu dosya olarak indir</button></div><label className="recovery-saved-check"><input type="checkbox" checked={recoveryCodeSaved} onChange={(event) => setRecoveryCodeSaved(event.target.checked)} /><span>Kodu güvenli bir yere kaydettim.</span></label><button type="button" className="start-button modal-submit" disabled={!recoveryCodeSaved} onClick={() => { setPendingRecoveryCode(''); setRecoveryCodeSaved(false) }}>Devam et</button></section></div>}
+      {settingsOpen && <div className="modal-backdrop search-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false) }}><section className="task-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Settings2 size={18} /></span><div><span className="section-kicker">KONTROL SENDE</span><h2 id="settings-title">Ayarlar</h2><p>Yerel kayıtların ve kısa yollar.</p></div></div><button type="button" className="icon-button" onClick={() => setSettingsOpen(false)} aria-label="Ayarları kapat"><X size={19} /></button></div><section className="settings-section"><span className="section-kicker">YEREL ÇALIŞMA ALANI</span><h3>Hesap gerekmiyor</h3><p className="settings-copy">Görevlerin bu cihazda saklanır ve otomatik olarak buluta gönderilmez. Cihazdaki tarayıcı verileri silinirse kayıtlar kaybolabilir; düzenli olarak yedek indir.</p></section><section className="settings-section"><span className="section-kicker">ÖZEL KATEGORİLER</span><h3>Kategorilerin</h3><p className="settings-copy">Yeni kategoriyi görev planlarken de ekleyebilirsin.</p><div className="settings-category-list">{availableCategories.map((category) => <span key={category.label}>{category.label}{customCategories.includes(category.label) && <button type="button" aria-label={`${category.label} kategorisini kaldır`} onClick={() => { if (tasks.some((task) => task.category === category.label)) { setToast('Bu kategori görevlerde kullanılıyor; önce görevlerini başka kategoriye taşı.'); return } setCustomCategories((items) => items.filter((item) => item !== category.label)) }}>×</button>}</span>)}</div></section><section className="settings-section"><span className="section-kicker">KESTİRMELER</span><h3>Hızlı açılışlar</h3><p className="settings-copy">Manifest kısayolları desteklenen kurulumlarda görünür. iOS Kestirmeler’de “URL’yi aç” eylemine aşağıdaki bağlantıyı ekle. iOS PWA’larında yerel ana ekran widget’ı web uygulamasıyla sunulamıyor.</p><div className="settings-button-row"><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('add-task')}>Görev ekle URL’si</button><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('calendar')}>Takvim URL’si</button><button type="button" className="secondary-action-button" onClick={() => copyQuickLink('start-focus')}>Odak URL’si</button></div></section></section></div>}
       {searchOpen && <div className="modal-backdrop search-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false) }}><section className="task-modal search-modal" role="dialog" aria-modal="true" aria-labelledby="search-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Search size={18} /></span><div><span className="section-kicker">GÖREV ARŞİVİ</span><h2 id="search-title">Bul ve düzenle</h2><p>Görev, proje, kategori veya not içinde ara.</p></div></div><button type="button" className="icon-button" onClick={() => setSearchOpen(false)} aria-label="Aramayı kapat"><X size={19} /></button></div><label className="search-input-wrap"><Search size={17} /><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Görev veya kategori ara…" /></label><div className="search-tabs"><button type="button" className={!showArchived ? 'selected' : ''} onClick={() => setShowArchived(false)}>Aktif görevler</button><button type="button" className={showArchived ? 'selected' : ''} onClick={() => setShowArchived(true)}>Arşiv ({tasks.filter((task) => task.archived).length})</button></div><div className="search-results">{searchResults.length ? searchResults.map((task) => <article className="search-result" key={task.id}><button type="button" className="search-result-main" onClick={() => { setSelectedDay(task.date ?? todayKey); setCalendarAnchor(task.date ?? todayKey); setActiveTab('Takvim'); setSearchOpen(false) }}><span className={`recommendation-task-icon tone-${availableCategories.find((item) => item.label === task.category)?.tone ?? 'lilac'}`}><Focus size={16} /></span><span><b>{task.title}</b><small>{task.category}{task.project ? ` · ${task.project}` : ''} · {task.inbox ? 'Gelen Kutusu' : `${task.date ?? todayKey} · ${task.time}`}{task.deadline ? ` · son tarih ${task.deadline}` : ''}{task.done ? ' · Tamamlandı' : ''}</small></span><ArrowRight size={15} /></button><button type="button" className="archive-action" onClick={() => { setTasks((items) => items.map((item) => item.id === task.id ? { ...item, archived: !item.archived } : item)); setToast(task.archived ? 'Görev arşivden çıkarıldı.' : 'Görev arşivlendi.') }}>{task.archived ? 'Geri al' : 'Arşivle'}</button></article>) : <div className="search-empty"><Search size={20} /><b>{showArchived ? 'Arşiv boş' : 'Eşleşen görev yok'}</b><span>Arama kelimeni değiştirebilir veya başka bir kategori deneyebilirsin.</span></div>}</div></section></div>}
       {quickCaptureOpen && <div className="modal-backdrop quick-capture-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickCaptureOpen(false) }}><form className="task-modal quick-capture-modal" onSubmit={commitQuickCapture} role="dialog" aria-modal="true" aria-labelledby="quick-capture-title"><div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Zap size={18} /></span><div><span className="section-kicker">HIZLI YAKALA · SONRA PLANLA</span><h2 id="quick-capture-title">Aklındakini ekle</h2><p>Görevini yaz; istersen tarih ve saati cümlene ekle.</p></div></div><button type="button" className="icon-button" onClick={() => setQuickCaptureOpen(false)} aria-label="Kapat"><X size={19} /></button></div><label className="quick-capture-input-label" htmlFor="quick-capture-input">Görev</label><input id="quick-capture-input" className="quick-capture-input" autoFocus maxLength={160} value={quickCaptureText} onChange={(event) => setQuickCaptureText(event.target.value)} placeholder="Örn. Yarın 14:30 İngilizce tekrar" />{tasks.some((task) => !task.archived && !task.isExample) && <div className="quick-template-suggestions"><span>Önceki görevlerinden yeniden kullan</span>{[...tasks].filter((task) => !task.archived && !task.isExample).sort((a, b) => (b.completedAt ?? b.createdAt ?? b.id) - (a.completedAt ?? a.createdAt ?? a.id)).slice(0, 3).map((task) => <button type="button" key={task.id} onClick={() => { setQuickCaptureTemplate(task); setQuickCaptureText(task.title) }}><span><b>{task.title}</b><small>{task.category} · {task.duration} dk</small></span><Plus size={15} /></button>)}</div>}<p className="quick-capture-help">Türkçe tarih/saat: bugün, yarın, öbür gün, haftanın günü, 14:30 veya “saat 14”. Kısayollar: <kbd>N</kbd> hızlı ekle · <kbd>/</kbd> ara.</p>{(() => { const draft = parseQuickTaskInput(quickCaptureText, now); return <div className="quick-capture-preview"><span className="quick-preview-icon"><CalendarDays size={17} /></span><span><small>ÖNİZLEME · ONAYINDAN ÖNCE GÖREV EKLENMEZ</small><b>{draft.title || 'Görev adı burada görünür'}</b><em>{!draft.hasDate && !draft.hasTime ? 'Gelen Kutusu · tarihi ve saati sonra seç' : `${new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${draft.date}T12:00:00`))} · ${draft.time}`} · 30 dk · {activeTab === 'Öğrenme' ? 'Öğrenme' : 'Kişisel'}</em></span></div> })()}<div className="quick-capture-actions"><button type="button" className="planner-back" onClick={() => setQuickCaptureOpen(false)}>Vazgeç</button><button type="submit" className="start-button" disabled={!parseQuickTaskInput(quickCaptureText, now).title}><Plus size={16} /> Hızlıca ekle</button></div></form></div>}
       {modalOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeTaskModal() }}><form className="task-modal task-planner-modal" onSubmit={handleTaskFormSubmit}>
         <div className="modal-top"><div className="planner-heading"><span className="planner-mark"><Sparkles size={18} /></span><div><span className="section-kicker">{editingTask ? 'GÖREVİNİ GÜNCELLE' : 'KENDİ RİTMİNİ KUR'}</span><h2>{editingTask ? 'Görevi düzenle' : 'Görevini planla'}</h2><p>Önce görevi seç, sonra sana uygun planı kur.</p></div></div><button type="button" className="icon-button" onClick={closeTaskModal} aria-label="Kapat"><X size={19} /></button></div>
         <div className="planner-stepper" aria-label="Planlama adımları"><span className={plannerStep === 1 ? 'active' : 'complete'}><i>01</i><b>Görevini tanımla</b></span><em /><span className={plannerStep === 2 ? 'active' : ''}><i>02</i><b>Zamanını seç</b></span></div>
-        {plannerStep === 1 ? <div className="planner-page" key="task-step-one"><div className="planner-intro"><span className="step-eyebrow">ADIM 1 · NE YAPACAKSIN?</span><h3>Önce niyetini belirle.</h3><p>Bir kategori seç; bu görev için uygun simge ve analiz alanı onunla eşleşecek.</p></div><label htmlFor="task-title">Görev adı</label><input id="task-title" autoFocus placeholder="Örn. İngilizce konuşma pratiği" value={taskName} onChange={(event) => setTaskName(event.target.value)} maxLength={80} /><div className="selection-field"><span className="form-label">Hangi alanına ait?</span><div className="category-choice-grid" role="group" aria-label="Görev kategorisi">{availableCategories.map(({ label, icon: CategoryIcon, tone, description }) => <button type="button" key={label} className={`category-choice tone-${tone} ${taskCategory === label ? 'selected' : ''}`} aria-pressed={taskCategory === label} onClick={() => setTaskCategory(label)}><span className="category-choice-icon"><CategoryIcon size={18} /></span><span className="category-choice-copy"><b>{label}</b><small>{description}</small></span>{taskCategory === label && <Check size={14} className="choice-check" />}</button>)}</div><div className="custom-category-create"><input aria-label="Yeni kategori adı" maxLength={24} placeholder="Özel kategori adı" value={customCategoryDraft} onChange={(event) => setCustomCategoryDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const name = customCategoryDraft.trim(); if (name && !availableCategories.some((item) => item.label.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) { setCustomCategories((items) => [...items, name]); setTaskCategory(name); setCustomCategoryDraft('') } } }} /><button type="button" onClick={() => { const name = customCategoryDraft.trim(); if (!name) return; if (availableCategories.some((item) => item.label.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) { setToast('Bu kategori zaten var.'); return } setCustomCategories((items) => [...items, name]); setTaskCategory(name); setCustomCategoryDraft('') }}>Kategori ekle</button></div></div><div className="selected-category-note"><span className={`selected-category-icon tone-${availableCategories.find((item) => item.label === taskCategory)?.tone ?? 'lilac'}`}>{(() => { const Icon = availableCategories.find((item) => item.label === taskCategory)?.icon ?? Focus; return <Icon size={16} /> })()}</span><span><b>{taskCategory}</b><small>{availableCategories.find((item) => item.label === taskCategory)?.description}</small></span><span className="selection-ready">SEÇİLDİ</span></div></div> : <div className="planner-page" key="task-step-two"><div className="planner-intro"><span className="step-eyebrow">ADIM 2 · UYGUN BİR YER AÇ</span><h3>Ne zaman ve nasıl?</h3><p>Tarih ve süre yalnızca bu görevi planlar; başka görevlerin yerini değiştirmez.</p></div><div className="form-row"><div><label htmlFor="task-date">Tarih</label><input id="task-date" name="date" type="date" value={taskDate} onChange={(event) => { setTaskDate(event.target.value); if (taskDeadline && taskDeadline < event.target.value) setTaskDeadline('') }} required /></div><div><label htmlFor="task-time">Başlangıç saati</label><input id="task-time" name="time" type="time" value={taskTime} onChange={(event) => setTaskTime(event.target.value)} required /></div></div><div className="selection-field deadline-field"><label htmlFor="task-deadline">Son tarih <span>İsteğe bağlı · çalışma zamanından ayrı</span></label><input id="task-deadline" type="date" min={taskDate} value={taskDeadline} onChange={(event) => setTaskDeadline(event.target.value)} /><small>Bu tarih teslim/bitirme tarihidir; planlanan saati değiştirmez.</small></div><div className="selection-field duration-field"><span className="form-label">Planlanan süre</span><div className="duration-choice-grid" role="group" aria-label="Planlanan süre">{durationChoices.map((minutes) => <button type="button" key={minutes} className={taskDuration === minutes ? 'selected' : ''} aria-pressed={taskDuration === minutes} onClick={() => setTaskDuration(minutes)}><b>{minutes}</b><small>dk</small></button>)}</div></div><div className="selection-field"><span className="form-label">Öncelik</span><div className="detail-choice-grid priority-choice-grid" role="group" aria-label="Görev önceliği">{priorityChoices.map(({ value, label, note, icon: ChoiceIcon }) => <button type="button" key={value} className={`detail-choice priority-${value} ${taskPriority === value ? 'selected' : ''}`} aria-pressed={taskPriority === value} onClick={() => setTaskPriority(value)}><span><ChoiceIcon size={16} /></span><b>{label}</b><small>{note}</small></button>)}</div></div><div className="selection-field"><span className="form-label">Bu görev nasıl bir enerji istiyor?</span><div className="detail-choice-grid energy-choice-grid" role="group" aria-label="Görev eforu">{energyChoices.map(({ value, label, note, icon: ChoiceIcon }) => <button type="button" key={value} className={`detail-choice energy-${value} ${taskEnergy === value ? 'selected' : ''}`} aria-pressed={taskEnergy === value} onClick={() => setTaskEnergy(value)}><span><ChoiceIcon size={16} /></span><b>{label}</b><small>{note}</small></button>)}</div></div><div className="project-repeat-row"><label htmlFor="task-project">Proje <span>İsteğe bağlı</span><input id="task-project" list="task-project-options" maxLength={80} value={taskProject} onChange={(event) => setTaskProject(event.target.value)} placeholder="Örn. Bahar dönemi" /><datalist id="task-project-options">{[...new Set(tasks.map((task) => task.project).filter((project): project is string => Boolean(project)))].map((project) => <option key={project} value={project} />)}</datalist></label><label htmlFor="task-repeat">Tekrar<select id="task-repeat" value={taskRepeatRule} onChange={(event) => setTaskRepeatRule(event.target.value as RepeatRule)}><option value="none">Tek seferlik</option><option value="daily">Her gün</option><option value="weekly">Her hafta</option><option value="monthly">Her ay</option></select><small>{taskRepeatRule === 'none' ? 'Tekrar oluşturulmaz.' : 'Yeni tekrar, bu görev tamamlanınca eklenir.'}</small></label></div><section className="checklist-editor"><div className="checklist-editor-head"><span className="form-label">Alt adımlar <small>İsteğe bağlı</small></span><span>{taskChecklist.filter((item) => item.done).length}/{taskChecklist.length}</span></div>{taskChecklist.map((item) => <div className="checklist-draft-row" key={item.id}><input type="checkbox" checked={item.done} onChange={() => toggleChecklistItem(item.id)} aria-label={`${item.title} alt adımını tamamla`} /><span className={item.done ? 'is-done' : ''}>{item.title}</span><button type="button" onClick={() => setTaskChecklist((items) => items.filter((entry) => entry.id !== item.id))} aria-label={`${item.title} alt adımını kaldır`}>×</button></div>)}<div className="checklist-add-row"><input aria-label="Yeni alt adım" maxLength={120} value={checklistDraftText} onChange={(event) => setChecklistDraftText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addChecklistItem() } }} placeholder="Bir sonraki küçük adım…" /><button type="button" onClick={addChecklistItem}><Plus size={14} /> Adım ekle</button></div></section><div className="notes-field"><label htmlFor="task-notes">Kendine not <span>İsteğe bağlı</span></label><textarea id="task-notes" value={taskNotes} onChange={(event) => setTaskNotes(event.target.value)} maxLength={180} placeholder="Hazırlamam gerekenler, küçük bir hatırlatma…" /></div><label className="task-reminder-toggle"><input type="checkbox" checked={taskReminderEnabled} onChange={(event) => setTaskReminderEnabled(event.target.checked)} /><span><b>Bu görev için hatırlatma</b><small>Yalnızca hesap ayarlarında hatırlatmalar açıksa gönderilir.</small></span></label><div className="plan-preview"><span className="preview-icon"><CalendarDays size={17} /></span><span><small>PLAN ÖNİZLEMESİ</small><b>{taskDate ? new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${taskDate}T00:00:00`)) : 'Tarih seç'} · {taskTime || 'Saat seç'} · {taskDuration} dk</b></span><span className={`priority-chip priority-${taskPriority}`}>{taskPriority === 'high' ? 'Öncelikli' : taskPriority === 'low' ? 'Esnek' : 'Normal'}</span></div></div>}
+        {plannerStep === 1 ? <div className="planner-page" key="task-step-one"><div className="planner-intro"><span className="step-eyebrow">ADIM 1 · NE YAPACAKSIN?</span><h3>Önce niyetini belirle.</h3><p>Bir kategori seç; bu görev için uygun simge ve analiz alanı onunla eşleşecek.</p></div><label htmlFor="task-title">Görev adı</label><input id="task-title" autoFocus placeholder="Örn. İngilizce konuşma pratiği" value={taskName} onChange={(event) => setTaskName(event.target.value)} maxLength={80} /><div className="selection-field"><span className="form-label">Hangi alanına ait?</span><div className="category-choice-grid" role="group" aria-label="Görev kategorisi">{availableCategories.map(({ label, icon: CategoryIcon, tone, description }) => <button type="button" key={label} className={`category-choice tone-${tone} ${taskCategory === label ? 'selected' : ''}`} aria-pressed={taskCategory === label} onClick={() => setTaskCategory(label)}><span className="category-choice-icon"><CategoryIcon size={18} /></span><span className="category-choice-copy"><b>{label}</b><small>{description}</small></span>{taskCategory === label && <Check size={14} className="choice-check" />}</button>)}</div><div className="custom-category-create"><input aria-label="Yeni kategori adı" maxLength={24} placeholder="Özel kategori adı" value={customCategoryDraft} onChange={(event) => setCustomCategoryDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const name = customCategoryDraft.trim(); if (name && !availableCategories.some((item) => item.label.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) { setCustomCategories((items) => [...items, name]); setTaskCategory(name); setCustomCategoryDraft('') } } }} /><button type="button" onClick={() => { const name = customCategoryDraft.trim(); if (!name) return; if (availableCategories.some((item) => item.label.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) { setToast('Bu kategori zaten var.'); return } setCustomCategories((items) => [...items, name]); setTaskCategory(name); setCustomCategoryDraft('') }}>Kategori ekle</button></div></div><div className="selected-category-note"><span className={`selected-category-icon tone-${availableCategories.find((item) => item.label === taskCategory)?.tone ?? 'lilac'}`}>{(() => { const Icon = availableCategories.find((item) => item.label === taskCategory)?.icon ?? Focus; return <Icon size={16} /> })()}</span><span><b>{taskCategory}</b><small>{availableCategories.find((item) => item.label === taskCategory)?.description}</small></span><span className="selection-ready">SEÇİLDİ</span></div></div> : <div className="planner-page" key="task-step-two"><div className="planner-intro"><span className="step-eyebrow">ADIM 2 · UYGUN BİR YER AÇ</span><h3>Ne zaman ve nasıl?</h3><p>Tarih ve süre yalnızca bu görevi planlar; başka görevlerin yerini değiştirmez.</p></div><div className="form-row"><div><label htmlFor="task-date">Tarih</label><input id="task-date" name="date" type="date" value={taskDate} onChange={(event) => { setTaskDate(event.target.value); if (taskDeadline && taskDeadline < event.target.value) setTaskDeadline('') }} required /></div><div><label htmlFor="task-time">Başlangıç saati</label><input id="task-time" name="time" type="time" value={taskTime} onChange={(event) => setTaskTime(event.target.value)} required /></div></div><div className="selection-field deadline-field"><label htmlFor="task-deadline">Son tarih <span>İsteğe bağlı · çalışma zamanından ayrı</span></label><input id="task-deadline" type="date" min={taskDate} value={taskDeadline} onChange={(event) => setTaskDeadline(event.target.value)} /><small>Bu tarih teslim/bitirme tarihidir; planlanan saati değiştirmez.</small></div><div className="selection-field duration-field"><span className="form-label">Planlanan süre</span><div className="duration-choice-grid" role="group" aria-label="Planlanan süre">{durationChoices.map((minutes) => <button type="button" key={minutes} className={taskDuration === minutes ? 'selected' : ''} aria-pressed={taskDuration === minutes} onClick={() => setTaskDuration(minutes)}><b>{minutes}</b><small>dk</small></button>)}</div></div><div className="selection-field"><span className="form-label">Öncelik</span><div className="detail-choice-grid priority-choice-grid" role="group" aria-label="Görev önceliği">{priorityChoices.map(({ value, label, note, icon: ChoiceIcon }) => <button type="button" key={value} className={`detail-choice priority-${value} ${taskPriority === value ? 'selected' : ''}`} aria-pressed={taskPriority === value} onClick={() => setTaskPriority(value)}><span><ChoiceIcon size={16} /></span><b>{label}</b><small>{note}</small></button>)}</div></div><div className="selection-field"><span className="form-label">Bu görev nasıl bir enerji istiyor?</span><div className="detail-choice-grid energy-choice-grid" role="group" aria-label="Görev eforu">{energyChoices.map(({ value, label, note, icon: ChoiceIcon }) => <button type="button" key={value} className={`detail-choice energy-${value} ${taskEnergy === value ? 'selected' : ''}`} aria-pressed={taskEnergy === value} onClick={() => setTaskEnergy(value)}><span><ChoiceIcon size={16} /></span><b>{label}</b><small>{note}</small></button>)}</div></div><div className="project-repeat-row"><label htmlFor="task-project">Proje <span>İsteğe bağlı</span><input id="task-project" list="task-project-options" maxLength={80} value={taskProject} onChange={(event) => setTaskProject(event.target.value)} placeholder="Örn. Bahar dönemi" /><datalist id="task-project-options">{[...new Set(tasks.map((task) => task.project).filter((project): project is string => Boolean(project)))].map((project) => <option key={project} value={project} />)}</datalist></label><label htmlFor="task-repeat">Tekrar<select id="task-repeat" value={taskRepeatRule} onChange={(event) => setTaskRepeatRule(event.target.value as RepeatRule)}><option value="none">Tek seferlik</option><option value="daily">Her gün</option><option value="weekly">Her hafta</option><option value="monthly">Her ay</option></select><small>{taskRepeatRule === 'none' ? 'Tekrar oluşturulmaz.' : 'Yeni tekrar, bu görev tamamlanınca eklenir.'}</small></label></div><section className="checklist-editor"><div className="checklist-editor-head"><span className="form-label">Alt adımlar <small>İsteğe bağlı</small></span><span>{taskChecklist.filter((item) => item.done).length}/{taskChecklist.length}</span></div>{taskChecklist.map((item) => <div className="checklist-draft-row" key={item.id}><input type="checkbox" checked={item.done} onChange={() => toggleChecklistItem(item.id)} aria-label={`${item.title} alt adımını tamamla`} /><span className={item.done ? 'is-done' : ''}>{item.title}</span><button type="button" onClick={() => setTaskChecklist((items) => items.filter((entry) => entry.id !== item.id))} aria-label={`${item.title} alt adımını kaldır`}>×</button></div>)}<div className="checklist-add-row"><input aria-label="Yeni alt adım" maxLength={120} value={checklistDraftText} onChange={(event) => setChecklistDraftText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addChecklistItem() } }} placeholder="Bir sonraki küçük adım…" /><button type="button" onClick={addChecklistItem}><Plus size={14} /> Adım ekle</button></div></section><div className="notes-field"><label htmlFor="task-notes">Kendine not <span>İsteğe bağlı</span></label><textarea id="task-notes" value={taskNotes} onChange={(event) => setTaskNotes(event.target.value)} maxLength={180} placeholder="Hazırlamam gerekenler, küçük bir hatırlatma…" /></div><div className="plan-preview"><span className="preview-icon"><CalendarDays size={17} /></span><span><small>PLAN ÖNİZLEMESİ</small><b>{taskDate ? new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${taskDate}T00:00:00`)) : 'Tarih seç'} · {taskTime || 'Saat seç'} · {taskDuration} dk</b></span><span className={`priority-chip priority-${taskPriority}`}>{taskPriority === 'high' ? 'Öncelikli' : taskPriority === 'low' ? 'Esnek' : 'Normal'}</span></div></div>}
         <div className="planner-actions">{plannerStep === 2 ? <button type="button" className="planner-back" onClick={() => setPlannerStep(1)}><ChevronLeft size={16} /> Görev bilgilerine dön</button> : <span className="planner-reassurance"><ShieldCheck size={15} /> Planı yalnızca sen değiştirirsin.</span>}{plannerStep === 1 ? <button type="button" className="start-button planner-next" disabled={!taskName.trim()} onClick={() => setPlannerStep(2)}>Zamanını seç <ArrowRight size={16} /></button> : <button type="submit" className="start-button planner-next">{editingTask ? <Check size={16} /> : <Plus size={16} />}{editingTask ? 'Değişiklikleri kaydet' : 'Görevi planla'}</button>}</div>
       </form></div>}
       {habitModalOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setHabitModalOpen(false) }}><form className="task-modal habit-modal" onSubmit={addHabit}><div className="modal-top"><div><span className="section-kicker">{editingHabitId !== null ? 'RİTÜELİNİ DÜZENLE' : 'YENİ BİR RİTÜEL'}</span><h2>{editingHabitId !== null ? 'Alışkanlığı düzenle' : 'Alışkanlık ekle'}</h2></div><button type="button" className="icon-button" onClick={() => setHabitModalOpen(false)} aria-label="Kapat"><X size={19} /></button></div><label htmlFor="habit-name">Alışkanlık adı</label><input id="habit-name" autoFocus required placeholder="Örn. 10 dakika yürüyüş" value={habitName} onChange={(event) => setHabitName(event.target.value)} /><span className="form-label">Tekrar düzeni</span><div className="habit-cadence-switch" role="group" aria-label="Alışkanlık tekrar biçimi"><button type="button" className={habitScheduleMode === 'weekly' ? 'selected' : ''} aria-pressed={habitScheduleMode === 'weekly'} onClick={() => setHabitScheduleMode('weekly')}>Haftalık hedef</button><button type="button" className={habitScheduleMode === 'selectedDays' ? 'selected' : ''} aria-pressed={habitScheduleMode === 'selectedDays'} onClick={() => setHabitScheduleMode('selectedDays')}>Belirli günler</button></div>{habitScheduleMode === 'weekly' ? <><span className="form-label">Haftada kaç kez?</span><div className="frequency-choice-grid" role="group" aria-label="Haftalık tekrar sayısı">{[1,2,3,4,5,6,7].map((count) => <button type="button" key={count} className={habitWeeklyTarget === count ? 'selected' : ''} aria-pressed={habitWeeklyTarget === count} onClick={() => setHabitWeeklyTarget(count)}><b>{count}</b><small>{count === 7 ? 'gün' : 'kez'}</small></button>)}</div><p className="frequency-caption">{habitWeeklyTarget === 7 ? 'Her gün' : `Haftada ${habitWeeklyTarget} kez`}</p></> : <><span className="form-label">Hangi günlerde?</span><div className="weekday-choice-grid" role="group" aria-label="Alışkanlığın yapılacağı günler">{week.map((day, index) => { const dayNumber = index + 1; const selected = habitSelectedDays.includes(dayNumber); return <button type="button" key={day} className={selected ? 'selected' : ''} aria-pressed={selected} onClick={() => setHabitSelectedDays((days) => selected ? days.filter((item) => item !== dayNumber) : [...days, dayNumber])}>{day}</button> })}</div><p className="frequency-caption">{habitSelectedDays.length ? `${habitSelectedDays.length} gün seçildi` : 'En az bir gün seç'}</p></>}<input type="hidden" name="weekly-target" value={habitWeeklyTarget} /><div className="modal-note"><Sparkles size={15} /> İlerlemeni her gün kendi ritminde işaretle.</div><button className="start-button modal-submit" type="submit" disabled={!habitName.trim() || (habitScheduleMode === 'selectedDays' && habitSelectedDays.length === 0)}>{editingHabitId !== null ? <Check size={16} /> : <Plus size={16} />} {editingHabitId !== null ? 'Değişiklikleri kaydet' : 'Alışkanlığı ekle'}</button></form></div>}
