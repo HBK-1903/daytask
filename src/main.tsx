@@ -17,6 +17,8 @@ import './inbox.css'
 import './finish-polish.css'
 import './theme.css'
 import './interaction.css'
+import './time-flex.css'
+import './motion-polish.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,
